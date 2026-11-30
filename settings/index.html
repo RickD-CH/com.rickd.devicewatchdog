@@ -1226,8 +1226,14 @@
         // the same as the raw device.available flag, which can flicker before the
         // configured delay elapses.
         var unavailable = state.unavailableIds.indexOf(device.id) !== -1;
+        // Flagged by the last scan AND not silenced by "Ignore not reporting" - the device
+        // then reads as OK here (badge, sort order, zone issue count, hint), the same way an
+        // "Ignore unavailable" device never shows as unreachable (state.unavailableIds is
+        // already filtered server-side). The raw scanEntry.status stays NOK underneath.
+        var notReporting = !!(scanEntry && scanEntry.status === 'NOK') && !(rule && rule.excludeFromNotReporting);
         return {
           device: device, rule: rule, monitored: monitored, scanEntry: scanEntry, isLowBattery: isLowBattery, unavailable: unavailable,
+          notReporting: notReporting,
           paused: paused, pauseDate: rule ? rule.pausedUntil : null,
         };
       }
@@ -1267,7 +1273,7 @@
           return '<span class="badge nok" title="' + escapeHtml(Homey.__('badge.unreachableHint')) + '">' + Homey.__('badge.offline') + '</span>';
         }
         if (view.scanEntry) {
-          if (view.scanEntry.status === 'NOK') {
+          if (view.notReporting) {
             return '<span class="badge warn" title="' + escapeHtml(notReportingHintText(view)) + '">' + Homey.__('badge.notReporting') + '</span>';
           }
           if (view.isLowBattery) return '<span class="badge warn">' + Homey.__('badge.battery', { value: escapeHtml(view.scanEntry.battery) }) + '</span>';
@@ -1364,7 +1370,7 @@
         // is only re-pulled on load, save and "Scan now", so without this a recommendation
         // could linger on a device that just recovered, or be stale after a fix.
         var flaggedNow = view.unavailable
-          || (view.scanEntry && view.scanEntry.status === 'NOK')
+          || view.notReporting
           || view.isLowBattery;
         if (flaggedNow && d.recommendation && d.recommendation.key) {
           bits.push('<div class="sn-rec"><span class="sn-rec-i" aria-hidden="true">💡</span><span><b>'
@@ -1972,7 +1978,7 @@
 
       function priority(view) {
         if (view.unavailable) return 0;
-        if (view.scanEntry && view.scanEntry.status === 'NOK') return 0;
+        if (view.notReporting) return 0;
         if (view.isLowBattery) return 1;
         if (!view.scanEntry) return 2;
         return 3;
@@ -1981,7 +1987,7 @@
       function matchesFilter(view) {
         switch (state.filterMode) {
           case 'unavailable': return view.unavailable;
-          case 'offline': return !!(view.scanEntry && view.scanEntry.status === 'NOK') && !(view.rule && view.rule.excludeFromNotReporting);
+          case 'offline': return view.notReporting;
           case 'lowBattery': return view.isLowBattery;
           // Deliberately excludeAll-only, not "!monitored" - a paused device is also
           // "!monitored" but has its own separate "paused" tile/filter below, so the two

@@ -1,4 +1,11 @@
 {
+  "1.9.63": {
+    "en": "• Devices tab: a device with Ignore \"not reporting\" switched on no longer shows as \"not reporting\" there either - no warning badge, not sorted to the top, not counted in the zone's issues",
+    "de": "• Reiter Geräte: Ein Gerät mit eingeschaltetem „Meldet sich nicht“ ignorieren erscheint auch dort nicht mehr als „meldet sich nicht“ - kein Warn-Badge, keine Sortierung nach oben, keine Zählung bei den Problemen der Zone",
+    "sv": "• Fliken Enheter: en enhet med Ignorera ”rapporterar inte” påslaget visas inte längre som ”rapporterar inte” där heller - ingen varningsbricka, sorteras inte överst, räknas inte bland zonens problem",
+    "nl": "• Tabblad Apparaten: een apparaat met „Rapporteert niet“ negeren ingeschakeld verschijnt daar ook niet meer als „rapporteert niet“ - geen waarschuwingsbadge, niet bovenaan gesorteerd, niet meegeteld bij de problemen van de zone",
+    "no": "• Fanen Enheter: en enhet med Ignorer «rapporterer ikke» slått på vises ikke lenger som «rapporterer ikke» der heller - ingen varselmerke, sorteres ikke øverst, telles ikke med i sonens problemer"
+  },
   "1.9.62": {
     "en": "• New per-device switch Ignore \"not reporting\" (Devices tab, \"Not reporting\" section) for devices that only report when something is wrong. Works like \"Ignore unavailable\": the device is left out of the summary triggers, timeline, log, the virtual device's counter and alarm, the \"any device\" condition and the widget, while its own per-device Flow trigger and condition keep working. Unavailable and battery checks are not affected",
     "de": "• Neuer Schalter pro Gerät „Meldet sich nicht“ ignorieren (Reiter Geräte, Bereich \"Meldet sich nicht\") für Geräte, die sich nur melden, wenn etwas nicht stimmt. Funktioniert wie \"Nicht erreichbar ignorieren\": Das Gerät fällt aus Sammelmeldungen, Zeitleiste, Verlauf, Zähler und Alarm des virtuellen Geräts, der \"Irgendein Gerät\"-Bedingung und dem Widget heraus; die Flow-Karte und Bedingung pro Gerät funktionieren weiterhin. Die Prüfungen auf Erreichbarkeit und Batterie bleiben unverändert",
