@@ -55,6 +55,7 @@ const TIMELINE_CATEGORY_CONFIG_KEYS = {
   unavailable: 'timelineIncludesUnavailable',
   notReporting: 'timelineIncludesNotReporting',
   lowBattery: 'timelineIncludesLowBattery',
+  alarm: 'timelineIncludesAlarm',
 };
 
 // How often to check the HomeyAPI realtime socket and resync availability, independent
@@ -171,11 +172,15 @@ class DeviceWatchdogApp extends Homey.App {
       // version (with no lowBatteryConfirmed key at all) starts everyone unconfirmed
       // rather than crashing on a missing array.
       || { notReporting: [], lowBattery: [], lowBatteryConfirmed: [] };
+    // "Watch alarms" (added later): a flagState/problemSince saved by an older version has
+    // no alarm key - start it empty instead of crashing on a missing array/map.
+    if (!Array.isArray(this.flagState.alarm)) this.flagState.alarm = [];
     // Since-when each device entered a problem category (widget detail view) - keyed by
     // device id, cleared once the device leaves that category again. Separate from
     // flagState (which only needs the current set, not when it started).
     this.problemSince = this.homey.settings.get(SETTINGS_KEY_PROBLEM_SINCE)
       || { notReporting: {}, lowBattery: {}, unavailable: {} };
+    if (!this.problemSince.alarm) this.problemSince.alarm = {};
     this.lastScan = this.homey.settings.get(SETTINGS_KEY_LAST_SCAN) || null;
     // Seeded from whatever was already on disk, so the first scan after a restart
     // doesn't write again if nothing actually changed while the app was down.
@@ -327,6 +332,9 @@ class DeviceWatchdogApp extends Homey.App {
     this._triggerBatteryLow = this.homey.flow.getTriggerCard('device_battery_low')
       .registerRunListener(this._deviceArgMatches)
       .registerArgumentAutocompleteListener('target_device', this._deviceAutocomplete.bind(this));
+    this._triggerAlarmActive = this.homey.flow.getTriggerCard('device_alarm_active')
+      .registerRunListener(this._deviceArgMatches)
+      .registerArgumentAutocompleteListener('target_device', this._deviceAutocomplete.bind(this));
     this._triggerUnavailable = this.homey.flow.getTriggerCard('device_unavailable')
       .registerRunListener(this._deviceArgMatches)
       .registerArgumentAutocompleteListener('target_device', this._deviceAutocomplete.bind(this));
@@ -432,6 +440,10 @@ class DeviceWatchdogApp extends Homey.App {
     this._triggerReportingAgainSummary = this.homey.flow.getTriggerCard('devices_reporting_again_summary');
     this._triggerBatteryOkAgainSummary = this.homey.flow.getTriggerCard('devices_battery_ok_again_summary');
 
+    // "Watch alarms" (opt-in per device): same scan-batched shape as the summaries above.
+    this._triggerAlarmSummary = this.homey.flow.getTriggerCard('devices_alarm_summary');
+    this._triggerAlarmClearedSummary = this.homey.flow.getTriggerCard('devices_alarm_cleared_summary');
+
     this.homey.flow.getConditionCard('device_is_unavailable')
       .registerRunListener(async (args) => this._confirmedUnavailable.has(args.device.id)
         && this._isMonitored(args.device.id))
@@ -443,6 +455,10 @@ class DeviceWatchdogApp extends Homey.App {
 
     this.homey.flow.getConditionCard('device_has_low_battery')
       .registerRunListener(async (args) => (this.lastScan?.lowBattery || []).includes(args.device.id))
+      .registerArgumentAutocompleteListener('device', this._deviceAutocomplete.bind(this));
+
+    this.homey.flow.getConditionCard('device_has_active_alarm')
+      .registerRunListener(async (args) => this._alarmIds().includes(args.device.id))
       .registerArgumentAutocompleteListener('device', this._deviceAutocomplete.bind(this));
 
     this.homey.flow.getConditionCard('device_is_paused')
@@ -463,6 +479,9 @@ class DeviceWatchdogApp extends Homey.App {
 
     this.homey.flow.getConditionCard('any_device_has_low_battery')
       .registerRunListener(async () => (this.lastScan?.lowBattery || []).length > 0);
+
+    this.homey.flow.getConditionCard('any_device_has_active_alarm')
+      .registerRunListener(async () => this._alarmIds().length > 0);
   }
 
   // Required device-picker arg shared by the per-device triggers: fires only for the
@@ -857,6 +876,35 @@ class DeviceWatchdogApp extends Homey.App {
     return (this.lastScan?.notReporting || []).filter((id) => !this._isExcludedFromNotReporting(id));
   }
 
+  // Devices with an active watched alarm at the last scan ("Watch alarms", opt-in per device
+  // via rule.alarmCapabilities). Paused/unmonitored devices never get here - the scanner
+  // skips them. Filtered against the current rule too, so unticking an alarm (or the whole
+  // device) takes effect right away instead of only on the next scan - newly ticked alarms
+  // do need a scan, since the scan is what reads the capability values.
+  _alarmIds() {
+    if (!this.config.alarmWatchEnabled) return [];
+    const ids = this.lastScan?.alarm || [];
+    if (!ids.length) return [];
+    const scanById = new Map((this.lastScan.all || []).map((d) => [d.id, d]));
+    return ids.filter((id) => {
+      const { rule } = scanner.findRuleIndexed({ id }, this._ruleIndex);
+      const watched = (rule && rule.alarmCapabilities) || [];
+      const active = scanById.get(id)?.alarms || [];
+      return active.some((a) => watched.includes(a.id));
+    });
+  }
+
+  async _syncWatchdogAlarmCapability() {
+    let devices;
+    try {
+      devices = this.homey.drivers.getDriver('watchdog').getDevices();
+    } catch (err) {
+      return;
+    }
+    await Promise.all(devices.map((device) => device.syncAlarmCapability(!!this.config.alarmWatchEnabled)))
+      .catch((err) => this.error('Alarm-Capability am Watchdog-Gerät nicht angepasst:', err));
+  }
+
   // Pushes counts to the virtual "Watchdog status" device (drivers/watchdog), if the
   // user has paired one - so they show up in Homey Insights/dashboards and are usable
   // in Flows without our own cards. A no-op (not an error) if none has been added yet.
@@ -907,6 +955,9 @@ class DeviceWatchdogApp extends Homey.App {
     }
     if (this.config.alarmIncludesLowBattery !== false) {
       (this.flagState?.lowBatteryConfirmed || []).filter((id) => this._isMonitored(id)).forEach((id) => add(id, 'lowBattery'));
+    }
+    if (this.config.alarmIncludesAlarm !== false) {
+      this._alarmIds().forEach((id) => add(id, 'alarm'));
     }
     return problems;
   }
@@ -1299,7 +1350,7 @@ class DeviceWatchdogApp extends Homey.App {
   _scanSignature(scan) {
     if (!scan) return null;
     return JSON.stringify({
-      all: scan.all, notReporting: scan.notReporting, lowBattery: scan.lowBattery,
+      all: scan.all, notReporting: scan.notReporting, lowBattery: scan.lowBattery, alarm: scan.alarm,
     });
   }
 
@@ -1357,6 +1408,7 @@ class DeviceWatchdogApp extends Homey.App {
   }
 
   async saveConfig({ config, rules } = {}) {
+    const alarmWatchBefore = !!this.config.alarmWatchEnabled;
     if (config && typeof config === 'object') {
       this.config = {
         ...DEFAULT_CONFIG,
@@ -1401,12 +1453,21 @@ class DeviceWatchdogApp extends Homey.App {
       // (confirmed live: forum + live report, Aug 2026). getUnavailableStatus() itself was
       // never affected by this - it always filters _isExcludedFromUnavailable fresh - only
       // this pushed capability value on the virtual device could go stale.
-      // Same for "Ignore not reporting": the pushed not-reporting count/alarm is filtered
-      // from the last scan's list, so it follows the toggle right away without a rescan.
+      // Same for "Ignore not reporting" and unticked "Watch alarms" entries: those counts are
+      // filtered from the last scan's lists, so they follow the toggle right away.
       await this._updateWatchdogDevice({
         unavailableCount: this._countUnavailable(),
         notReportingCount: this._countedNotReportingIds().length,
+        alarmCount: this._alarmIds().length,
       });
+    }
+
+    // "Watch alarms" switched on/off: the virtual device gains/loses its alarm counter, and
+    // the counts that depend on it follow right away (no scan needed to hide them; turning
+    // it on shows real values from the next scan).
+    if (!!this.config.alarmWatchEnabled !== alarmWatchBefore) {
+      await this._syncWatchdogAlarmCapability();
+      await this._updateWatchdogDevice({ alarmCount: this._alarmIds().length });
     }
 
     this._scheduleInterval({ runImmediately: false });
@@ -1578,6 +1639,11 @@ class DeviceWatchdogApp extends Homey.App {
           // Settings UI shows a "no staleness check possible" note for these instead of
           // ever flagging them "not reporting". Same helper the scan itself uses.
           stalenessCheckable: scanner.canCheckStaleness(device),
+          // The device's alarm_* capabilities the "Watch alarms" checkboxes can offer
+          // (alarm_battery left out - the battery check already covers it).
+          alarmCapabilities: (device.capabilities || [])
+            .filter((cap) => /^alarm_/.test(cap) && cap.split('.')[0] !== 'alarm_battery')
+            .map((cap) => ({ id: cap, title: scanner.alarmTitle(device.capabilitiesObj?.[cap], cap) })),
           // { key, params } short "what to do" hint, only for a currently-flagged device;
           // null otherwise. The Settings UI turns the key into localized copy.
           recommendation,
@@ -1778,17 +1844,24 @@ class DeviceWatchdogApp extends Homey.App {
       lastSeenAt: raw ? raw.lastSeenAt || null : null,
     }));
 
+    const alarmIds = this._alarmIds();
+    const alarmEntries = buildEntries(alarmIds, 'alarm', (raw, id) => ({
+      alarms: scanById[id]?.alarms || [],
+    }));
+
     const counts = {
       notReporting: notReportingIds.length,
       lowBattery: lowBatteryIds.length,
       unavailable: unavailableIds.length,
+      alarm: alarmIds.length,
     };
 
     // Same formula as WatchdogDevice.updateCounts (drivers/watchdog/device.js), so the
     // widget's alarm state always matches the paired device tile's.
     const alarm = (this.config.alarmIncludesNotReporting !== false && counts.notReporting > 0)
       || (this.config.alarmIncludesUnavailable !== false && counts.unavailable > 0)
-      || (this.config.alarmIncludesLowBattery !== false && counts.lowBattery > 0);
+      || (this.config.alarmIncludesLowBattery !== false && counts.lowBattery > 0)
+      || (this.config.alarmIncludesAlarm !== false && counts.alarm > 0);
 
     return {
       lastScanAt: this.lastScan?.generatedAt || null,
@@ -1797,6 +1870,7 @@ class DeviceWatchdogApp extends Homey.App {
       notReporting,
       lowBattery,
       unavailable,
+      alarmDevices: alarmEntries,
     };
   }
 
@@ -1893,10 +1967,15 @@ class DeviceWatchdogApp extends Homey.App {
       generatedAt: result.generatedAt,
       source,
       all: result.all.map((d) => ({
-        id: d.id, status: d.status, battery: d.battery, lastUpdated: d.lastUpdated,
+        id: d.id,
+        status: d.status,
+        battery: d.battery,
+        lastUpdated: d.lastUpdated,
+        ...(d.alarms ? { alarms: d.alarms } : {}),
       })),
       notReporting: result.notReporting.map((d) => d.id),
       lowBattery: result.lowBattery.map((d) => d.id),
+      alarm: (result.alarm || []).map((d) => d.id),
     };
     // Only actually write to settings storage when the substantive result changed -
     // the in-memory copy above is always fresh regardless (live consumers, e.g. the
@@ -1921,6 +2000,7 @@ class DeviceWatchdogApp extends Homey.App {
     // _handleDeviceUpdate rather than from the raw per-scan count.
     await this._updateWatchdogDevice({
       notReportingCount: this._countedNotReportingIds().length,
+      alarmCount: this._alarmIds().length,
     });
 
     await this._fireEdgeTriggers(result);
@@ -1933,7 +2013,7 @@ class DeviceWatchdogApp extends Homey.App {
       const extra = names.length - 10;
       return names.length ? ` (${names.slice(0, 10).join(', ')}${extra > 0 ? ` +${extra} weitere` : ''})` : '';
     };
-    this.log(`Scan abgeschlossen: ${result.all.length} Geräte, ${result.notReporting.length} offline${nameList(result.notReporting)}, ${result.lowBattery.length} Batteriewarnungen${nameList(result.lowBattery)}`);
+    this.log(`Scan abgeschlossen: ${result.all.length} Geräte, ${result.notReporting.length} offline${nameList(result.notReporting)}, ${result.lowBattery.length} Batteriewarnungen${nameList(result.lowBattery)}, ${(result.alarm || []).length} Alarme${nameList(result.alarm || [])}`);
 
     return this.lastScan;
   }
@@ -2147,6 +2227,63 @@ class DeviceWatchdogApp extends Homey.App {
       this._notifyTimeline(this.homey.__('backend.timelineLowBattery', { count: newlyLowBatteryConfirmed.length, devices: devicesList }), 'lowBattery');
     }
 
+    // "Watch alarms": newly active / cleared since the last scan. Same scannedIds rule as the
+    // other categories - a device missing from this round keeps its state (carried below).
+    if (!this.problemSince.alarm) this.problemSince.alarm = {};
+    const prevAlarm = new Set(this.flagState.alarm || []);
+    const resultAlarm = result.alarm || [];
+    const nowAlarm = new Set(resultAlarm.map((d) => d.id));
+    const alarmLabel = (d) => `${d.name} (${(d.alarms || []).map((a) => a.title).join(', ')})`;
+    const newlyAlarm = resultAlarm.filter((d) => !prevAlarm.has(d.id));
+    // A device whose alarms were all unticked in the meantime is not "cleared" - the alarm may
+    // well still be on, the user just stopped watching it. It drops out silently.
+    const stillWatched = (id) => {
+      if (!this.config.alarmWatchEnabled) return false;
+      const { rule } = scanner.findRuleIndexed({ id }, this._ruleIndex);
+      return !!(rule && Array.isArray(rule.alarmCapabilities) && rule.alarmCapabilities.length);
+    };
+    const clearedAlarm = [...prevAlarm]
+      .filter((id) => scannedIds.has(id) && !nowAlarm.has(id) && stillWatched(id))
+      .map((id) => allById.get(id)).filter(Boolean);
+
+    for (const id of prevAlarm) {
+      if (scannedIds.has(id) && !nowAlarm.has(id)) delete this.problemSince.alarm[id];
+    }
+    for (const device of newlyAlarm) {
+      await this._triggerAlarmActive
+        ?.trigger({
+          device: device.name || '',
+          zone: device.zone || '',
+          alarms: (device.alarms || []).map((a) => a.title).join(', '),
+        }, { deviceId: device.id })
+        .catch((err) => this.error('Trigger device_alarm_active fehlgeschlagen:', err));
+      this.problemSince.alarm[device.id] = Date.now();
+      this._recordEvent('alarm', { device: device.name, zone: device.zone, detail: (device.alarms || []).map((a) => a.title).join(', ') });
+    }
+    for (const device of clearedAlarm) {
+      this._recordEvent('alarmCleared', { device: device.name, zone: device.zone });
+    }
+
+    if (newlyAlarm.length) {
+      const devicesList = formatNameList(newlyAlarm.map(alarmLabel), this.homey);
+
+      await this._triggerAlarmSummary
+        ?.trigger({ count: newlyAlarm.length, devices: devicesList })
+        .catch((err) => this.error('Trigger devices_alarm_summary fehlgeschlagen:', err));
+
+      this._notifyTimeline(this.homey.__('backend.timelineAlarm', { count: newlyAlarm.length, devices: devicesList }), 'alarm');
+    }
+
+    if (clearedAlarm.length) {
+      const devicesList = formatNameList(clearedAlarm.map((d) => d.name), this.homey);
+
+      await this._triggerAlarmClearedSummary
+        ?.trigger({ count: clearedAlarm.length, devices: devicesList })
+        .catch((err) => this.error('Trigger devices_alarm_cleared_summary fehlgeschlagen:', err));
+
+      this._notifyTimeline(this.homey.__('backend.timelineAlarmCleared', { count: clearedAlarm.length, devices: devicesList }), 'alarm');
+    }
+
     // Carry forward anything genuinely missing from this round entirely (see knownIds
     // above) - a device excluded by rule this round still cleanly drops out below, same
     // as before this fix; only a device Homey didn't account for at all keeps its old
@@ -2159,11 +2296,13 @@ class DeviceWatchdogApp extends Homey.App {
     const carriedNotReporting = [...prevNotReporting].filter(keepFlag);
     const carriedLowBattery = [...prevLowBattery].filter(keepFlag);
     const carriedLowBatteryConfirmed = [...prevLowBatteryConfirmed].filter(keepFlag);
+    const carriedAlarm = [...prevAlarm].filter(keepFlag);
 
     this.flagState = {
       notReporting: [...result.notReporting.map((d) => d.id), ...carriedNotReporting],
       lowBattery: [...result.lowBattery.map((d) => d.id), ...carriedLowBattery],
       lowBatteryConfirmed: [...nowLowBatteryConfirmed, ...carriedLowBatteryConfirmed],
+      alarm: [...nowAlarm, ...carriedAlarm],
     };
     this.homey.settings.set(SETTINGS_KEY_FLAG_STATE, this.flagState);
 
@@ -2184,6 +2323,7 @@ class DeviceWatchdogApp extends Homey.App {
     };
     pruneSince(this.problemSince.notReporting, this.flagState.notReporting);
     pruneSince(this.problemSince.lowBattery, this.flagState.lowBattery);
+    pruneSince(this.problemSince.alarm, this.flagState.alarm);
 
     this._persistProblemSince();
 

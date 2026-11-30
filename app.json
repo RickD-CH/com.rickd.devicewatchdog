@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.rickd.devicewatchdog",
-  "version": "1.9.63",
+  "version": "1.9.64",
   "compatibility": ">=12.4.0",
   "sdk": 3,
   "runtime": "nodejs",
@@ -186,6 +186,106 @@
   },
   "flow": {
     "triggers": [
+      {
+        "id": "device_alarm_active",
+        "title": {
+          "en": "A device has an active alarm",
+          "de": "Ein Gerät hat einen aktiven Alarm",
+          "sv": "En enhet har ett aktivt larm",
+          "nl": "Een apparaat heeft een actief alarm",
+          "no": "En enhet har en aktiv alarm"
+        },
+        "titleFormatted": {
+          "en": "[[target_device]] has an active alarm",
+          "de": "[[target_device]] hat einen aktiven Alarm",
+          "sv": "[[target_device]] har ett aktivt larm",
+          "nl": "[[target_device]] heeft een actief alarm",
+          "no": "[[target_device]] har en aktiv alarm"
+        },
+        "hint": {
+          "en": "Fires when a scan newly finds one of the selected device's watched alarms on (\"Watch alarms\" must be switched on in the settings and the alarm ticked under the device's Details). For any device instead of one specific one, use \"Devices with an active alarm are newly found\".",
+          "de": "Wird ausgelöst, wenn ein Scan neu einen der überwachten Alarme des gewählten Geräts aktiv findet („Alarme von Geräten überwachen“ muss in den Einstellungen eingeschaltet und der Alarm in den Gerätedetails angehakt sein). Für beliebige statt eines bestimmten Geräts „Es werden neu Geräte mit aktivem Alarm gefunden“ verwenden.",
+          "sv": "Utlöses när en skanning nyss hittar ett av den valda enhetens bevakade larm aktivt (\"Bevaka larm från enheter\" måste vara påslaget i inställningarna och larmet markerat under enhetens detaljer). För valfri enhet i stället för en specifik, använd \"Enheter med aktivt larm har nyss hittats\".",
+          "nl": "Wordt geactiveerd wanneer een scan net een van de bewaakte alarmen van het gekozen apparaat actief vindt (\"Alarmen van apparaten bewaken\" moet in de instellingen zijn ingeschakeld en het alarm bij de apparaatdetails zijn aangevinkt). Voor een willekeurig apparaat in plaats van een specifiek apparaat gebruik je \"Er zijn zojuist apparaten met een actief alarm gevonden\".",
+          "no": "Utløses når en skanning nettopp finner en av den valgte enhetens overvåkede alarmer aktiv (\"Overvåk alarmer fra enheter\" må være slått på i innstillingene og alarmen krysset av under enhetens detaljer). For en vilkårlig enhet i stedet for én bestemt, bruk \"Det er nettopp funnet enheter med aktiv alarm\"."
+        },
+        "args": [
+          {
+            "name": "target_device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device",
+              "de": "Gerät",
+              "sv": "Enhet",
+              "nl": "Apparaat",
+              "no": "Enhet"
+            },
+            "placeholder": {
+              "en": "Choose a device",
+              "de": "Gerät wählen",
+              "sv": "Välj en enhet",
+              "nl": "Kies een apparaat",
+              "no": "Velg en enhet"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "device",
+            "type": "string",
+            "title": {
+              "en": "Device",
+              "de": "Gerät",
+              "sv": "Enhet",
+              "nl": "Apparaat",
+              "no": "Enhet"
+            },
+            "example": {
+              "en": "Basement sensor",
+              "de": "Keller Sensor",
+              "sv": "Källarsensor",
+              "nl": "Kelder sensor",
+              "no": "Kjellersensor"
+            }
+          },
+          {
+            "name": "zone",
+            "type": "string",
+            "title": {
+              "en": "Zone",
+              "de": "Zone",
+              "sv": "Zon",
+              "nl": "Zone",
+              "no": "Sone"
+            },
+            "example": {
+              "en": "Basement",
+              "de": "Keller",
+              "sv": "Källare",
+              "nl": "Kelder",
+              "no": "Kjeller"
+            }
+          },
+          {
+            "name": "alarms",
+            "type": "string",
+            "title": {
+              "en": "Active alarms",
+              "de": "Aktive Alarme",
+              "sv": "Aktiva larm",
+              "nl": "Actieve alarmen",
+              "no": "Aktive alarmer"
+            },
+            "example": {
+              "en": "Water alarm",
+              "de": "Wasseralarm",
+              "sv": "Vattenlarm",
+              "nl": "Wateralarm",
+              "no": "Vannalarm"
+            }
+          }
+        ]
+      },
       {
         "id": "device_battery_low",
         "title": {
@@ -646,6 +746,118 @@
               "sv": "Hall",
               "nl": "Hal",
               "no": "Gang"
+            }
+          }
+        ]
+      },
+      {
+        "id": "devices_alarm_cleared_summary",
+        "title": {
+          "en": "Device alarms are cleared",
+          "de": "Geräte-Alarme sind aufgehoben",
+          "sv": "Enhetslarm har upphört",
+          "nl": "Apparaatalarmen zijn opgeheven",
+          "no": "Enhetsalarmer er opphevet"
+        },
+        "titleFormatted": {
+          "en": "Device alarms are cleared",
+          "de": "Geräte-Alarme sind aufgehoben",
+          "sv": "Enhetslarm har upphört",
+          "nl": "Apparaatalarmen zijn opgeheven",
+          "no": "Enhetsalarmer er opphevet"
+        },
+        "hint": {
+          "en": "Fires once per scan, bundling every device whose watched alarms were active and are now all off - the recovery counterpart to \"Devices with an active alarm are newly found\".",
+          "de": "Wird einmal pro Scan ausgelöst und bündelt alle Geräte, deren überwachte Alarme aktiv waren und jetzt alle aus sind - das Gegenstück zu „Es werden neu Geräte mit aktivem Alarm gefunden“.",
+          "sv": "Utlöses en gång per skanning och samlar alla enheter vars bevakade larm var aktiva och nu alla är av - motsvarigheten vid återhämtning till \"Enheter med aktivt larm har nyss hittats\".",
+          "nl": "Wordt één keer per scan geactiveerd en bundelt alle apparaten waarvan de bewaakte alarmen actief waren en nu allemaal uit zijn - het herstel-equivalent van \"Er zijn zojuist apparaten met een actief alarm gevonden\".",
+          "no": "Utløses én gang per skanning og samler alle enheter der de overvåkede alarmene var aktive og nå alle er av - motstykket ved gjenoppretting til \"Det er nettopp funnet enheter med aktiv alarm\"."
+        },
+        "tokens": [
+          {
+            "name": "count",
+            "type": "number",
+            "title": {
+              "en": "Count",
+              "de": "Anzahl",
+              "sv": "Antal",
+              "nl": "Aantal",
+              "no": "Antall"
+            },
+            "example": 1
+          },
+          {
+            "name": "devices",
+            "type": "string",
+            "title": {
+              "en": "Devices",
+              "de": "Geräte",
+              "sv": "Enheter",
+              "nl": "Apparaten",
+              "no": "Enheter"
+            },
+            "example": {
+              "en": "Basement sensor",
+              "de": "Keller Sensor",
+              "sv": "Källarsensor",
+              "nl": "Kelder sensor",
+              "no": "Kjellersensor"
+            }
+          }
+        ]
+      },
+      {
+        "id": "devices_alarm_summary",
+        "title": {
+          "en": "Devices with an active alarm are newly found",
+          "de": "Es werden neu Geräte mit aktivem Alarm gefunden",
+          "sv": "Enheter med aktivt larm har nyss hittats",
+          "nl": "Er zijn zojuist apparaten met een actief alarm gevonden",
+          "no": "Det er nettopp funnet enheter med aktiv alarm"
+        },
+        "titleFormatted": {
+          "en": "Devices with an active alarm are newly found",
+          "de": "Es werden neu Geräte mit aktivem Alarm gefunden",
+          "sv": "Enheter med aktivt larm har nyss hittats",
+          "nl": "Er zijn zojuist apparaten met een actief alarm gevonden",
+          "no": "Det er nettopp funnet enheter med aktiv alarm"
+        },
+        "hint": {
+          "en": "Fires once per scan, bundling every device where one of its watched alarms (\"Watch alarms\" under the device's Details) is newly active. The devices token lists each device with its active alarms.",
+          "de": "Wird einmal pro Scan ausgelöst und bündelt alle Geräte, bei denen einer ihrer überwachten Alarme („Alarme überwachen“ in den Gerätedetails) neu aktiv ist. Das Geräte-Token nennt jedes Gerät mit seinen aktiven Alarmen.",
+          "sv": "Utlöses en gång per skanning och samlar alla enheter där ett av deras bevakade larm (\"Bevaka larm\" under enhetens detaljer) nyss blivit aktivt. Enhetstoken listar varje enhet med dess aktiva larm.",
+          "nl": "Wordt één keer per scan geactiveerd en bundelt alle apparaten waarbij een van hun bewaakte alarmen (\"Alarmen bewaken\" bij de apparaatdetails) zojuist actief is geworden. Het apparatentoken noemt elk apparaat met zijn actieve alarmen.",
+          "no": "Utløses én gang per skanning og samler alle enheter der en av deres overvåkede alarmer (\"Overvåk alarmer\" under enhetens detaljer) nettopp har blitt aktiv. Enhetstokenet viser hver enhet med dens aktive alarmer."
+        },
+        "tokens": [
+          {
+            "name": "count",
+            "type": "number",
+            "title": {
+              "en": "Count",
+              "de": "Anzahl",
+              "sv": "Antal",
+              "nl": "Aantal",
+              "no": "Antall"
+            },
+            "example": 1
+          },
+          {
+            "name": "devices",
+            "type": "string",
+            "title": {
+              "en": "Devices",
+              "de": "Geräte",
+              "sv": "Enheter",
+              "nl": "Apparaten",
+              "no": "Enheter"
+            },
+            "example": {
+              "en": "Basement sensor (Water alarm)",
+              "de": "Keller Sensor (Wasseralarm)",
+              "sv": "Källarsensor (Vattenlarm)",
+              "nl": "Kelder sensor (Wateralarm)",
+              "no": "Kjellersensor (Vannalarm)"
             }
           }
         ]
@@ -1200,6 +1412,31 @@
     ],
     "conditions": [
       {
+        "id": "any_device_has_active_alarm",
+        "title": {
+          "en": "!{{Any device has|No device has}} an active alarm",
+          "de": "!{{Ein beliebiges Gerät hat einen aktiven Alarm|Kein Gerät hat einen aktiven Alarm}}",
+          "sv": "!{{Någon enhet har|Ingen enhet har}} ett aktivt larm",
+          "nl": "!{{Een apparaat heeft|Geen apparaat heeft}} een actief alarm",
+          "no": "!{{Noen enheter har|Ingen enheter har}} en aktiv alarm"
+        },
+        "titleFormatted": {
+          "en": "!{{Any device has|No device has}} an active alarm",
+          "de": "!{{Ein beliebiges Gerät hat einen aktiven Alarm|Kein Gerät hat einen aktiven Alarm}}",
+          "sv": "!{{Någon enhet har|Ingen enhet har}} ett aktivt larm",
+          "nl": "!{{Een apparaat heeft|Geen apparaat heeft}} een actief alarm",
+          "no": "!{{Noen enheter har|Ingen enheter har}} en aktiv alarm"
+        },
+        "hint": {
+          "en": "Checks the result of the last scan for any device with one of its watched alarms active, without picking one specific device.",
+          "de": "Prüft das Ergebnis des letzten Scans auf ein beliebiges Gerät mit einem aktiven überwachten Alarm, ohne ein bestimmtes Gerät auszuwählen.",
+          "sv": "Kontrollerar resultatet av senaste skanningen efter någon enhet med ett aktivt bevakat larm, utan att välja en specifik enhet.",
+          "nl": "Controleert in het resultaat van de laatste scan of een apparaat een actief bewaakt alarm heeft, zonder een specifiek apparaat te kiezen.",
+          "no": "Sjekker resultatet av siste skanning for enheter med en aktiv overvåket alarm, uten å velge en bestemt enhet."
+        },
+        "args": []
+      },
+      {
         "id": "any_device_has_low_battery",
         "title": {
           "en": "!{{Any device has|No device has}} low battery",
@@ -1273,6 +1510,50 @@
           "no": "Sjekker det faktiske antallet utilgjengelige enheter i hele oppsettet ditt, uten å velge en bestemt enhet. Samme filtrering som sammendragstriggeren og den virtuelle enhetens teller (tar hensyn til \"overvåket\" og \"Ignorer utilgjengelig\")."
         },
         "args": []
+      },
+      {
+        "id": "device_has_active_alarm",
+        "title": {
+          "en": "!{{Device has|Device doesn't have}} an active alarm",
+          "de": "!{{Gerät hat einen aktiven Alarm|Gerät hat keinen aktiven Alarm}}",
+          "sv": "!{{Enheten har|Enheten har inte}} ett aktivt larm",
+          "nl": "!{{Apparaat heeft|Apparaat heeft geen}} actief alarm",
+          "no": "!{{Enheten har|Enheten har ikke}} en aktiv alarm"
+        },
+        "titleFormatted": {
+          "en": "[[device]] !{{has|doesn't have}} an active alarm",
+          "de": "[[device]] !{{hat einen aktiven Alarm|hat keinen aktiven Alarm}}",
+          "sv": "[[device]] !{{har|har inte}} ett aktivt larm",
+          "nl": "[[device]] !{{heeft|heeft geen}} actief alarm",
+          "no": "[[device]] !{{har|har ikke}} en aktiv alarm"
+        },
+        "hint": {
+          "en": "Checks whether one of the device's watched alarms (\"Watch alarms\" under its Details) was active in the last scan.",
+          "de": "Prüft, ob einer der überwachten Alarme des Geräts („Alarme überwachen“ in den Details) im letzten Scan aktiv war.",
+          "sv": "Kontrollerar om ett av enhetens bevakade larm (\"Bevaka larm\" under detaljer) var aktivt vid senaste skanningen.",
+          "nl": "Controleert of een van de bewaakte alarmen van het apparaat (\"Alarmen bewaken\" bij de details) bij de laatste scan actief was.",
+          "no": "Sjekker om en av enhetens overvåkede alarmer (\"Overvåk alarmer\" under detaljer) var aktiv ved siste skanning."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device",
+              "de": "Gerät",
+              "sv": "Enhet",
+              "nl": "Apparaat",
+              "no": "Enhet"
+            },
+            "placeholder": {
+              "en": "Choose a device",
+              "de": "Gerät wählen",
+              "sv": "Välj en enhet",
+              "nl": "Kies een apparaat",
+              "no": "Velg en enhet"
+            }
+          }
+        ]
       },
       {
         "id": "device_has_low_battery",
@@ -2057,6 +2338,36 @@
     }
   },
   "capabilities": {
+    "devices_alarm_count": {
+      "type": "number",
+      "title": {
+        "en": "Devices with active alarm",
+        "de": "Geräte mit aktivem Alarm",
+        "sv": "Enheter med aktivt larm",
+        "nl": "Apparaten met actief alarm",
+        "no": "Enheter med aktiv alarm"
+      },
+      "desc": {
+        "en": "How many devices had one of their watched alarms active in the last scan (\"Watch alarms\" is opt-in per device).",
+        "de": "Wie viele Geräte im letzten Scan einen ihrer überwachten Alarme aktiv hatten („Alarme überwachen“ wird pro Gerät aktiviert).",
+        "sv": "Hur många enheter som hade ett av sina bevakade larm aktivt vid senaste skanningen (\"Bevaka larm\" aktiveras per enhet).",
+        "nl": "Hoeveel apparaten bij de laatste scan een van hun bewaakte alarmen actief hadden (\"Alarmen bewaken\" wordt per apparaat ingeschakeld).",
+        "no": "Hvor mange enheter som hadde en av sine overvåkede alarmer aktiv ved siste skanning (\"Overvåk alarmer\" slås på per enhet)."
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "units": {
+        "en": "",
+        "de": "",
+        "sv": "",
+        "nl": "",
+        "no": ""
+      },
+      "decimals": 0,
+      "min": 0,
+      "icon": "/assets/capabilities/devices_alarm_count.svg"
+    },
     "devices_latest_problem": {
       "type": "string",
       "title": {

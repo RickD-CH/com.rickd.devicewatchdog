@@ -1259,3 +1259,135 @@ describe('"Ignore not reporting" (excludeFromNotReporting)', () => {
     assert.equal(app._isExcludedFromNotReporting('loud'), false);
   });
 });
+
+describe('"Watch alarms" (alarmCapabilities)', () => {
+  const entry = (id, name, alarms) => ({
+    id, name, zone: null, lastUpdated: '2026-01-01 10:00', battery: null, status: 'OK', ...(alarms ? { alarms } : {}),
+  });
+  const water = [{ id: 'alarm_water', title: 'Water alarm' }];
+  const scan = ({ all = [], alarm = [] }) => ({
+    all, notReporting: [], lowBattery: [], alarm, excluded: [], generatedAt: new Date().toISOString(),
+  });
+
+  function appWithWatched() {
+    const ctx = makeApp({ alarmWatchEnabled: true });
+    ctx.app.rules = [{
+      id: 'r1', matchType: 'id', matchValue: 'leak', alarmCapabilities: ['alarm_water'],
+    }];
+    ctx.app._ruleIndex = scanner.buildRuleIndex(ctx.app.rules);
+    ctx.app._notifyTimeline = (text, category) => ctx.timeline.push(`${category}: ${text}`);
+    ctx.summaries = [];
+    ctx.app._triggerAlarmSummary = {
+      trigger: async (tokens) => {
+        ctx.summaries.push(['alarm', tokens]);
+      },
+    };
+    ctx.perDevice = [];
+    ctx.app._triggerAlarmActive = {
+      trigger: async (tokens, state) => {
+        ctx.perDevice.push([state.deviceId, tokens.alarms]);
+      },
+    };
+    ctx.app._triggerAlarmClearedSummary = {
+      trigger: async (tokens) => {
+        ctx.summaries.push(['cleared', tokens]);
+      },
+    };
+    return ctx;
+  }
+
+  test('a newly active alarm is logged and announced once, with the alarm name', async () => {
+    const {
+      app, timeline, calls, summaries, perDevice,
+    } = appWithWatched();
+    const leak = entry('leak', 'Basement', water);
+
+    await app._fireEdgeTriggers(scan({ all: [leak], alarm: [leak] }));
+    assert.deepEqual(perDevice, [['leak', 'Water alarm']]);
+    assert.deepEqual(calls.events, [['alarm', 'Basement']]);
+    assert.equal(summaries.length, 1);
+    assert.equal(summaries[0][1].count, 1);
+    assert.match(summaries[0][1].devices, /Basement \(Water alarm\)/);
+    assert.equal(timeline.length, 1);
+    assert.deepEqual(app.flagState.alarm, ['leak']);
+    assert.ok('leak' in app.problemSince.alarm);
+
+    // Still active on the next scan: nothing new.
+    await app._fireEdgeTriggers(scan({ all: [leak], alarm: [leak] }));
+    assert.equal(summaries.length, 1);
+  });
+
+  test('a cleared alarm is logged and announced as cleared', async () => {
+    const { app, calls, summaries } = appWithWatched();
+    app.flagState = {
+      notReporting: [], lowBattery: [], lowBatteryConfirmed: [], alarm: ['leak'],
+    };
+    app.problemSince.alarm = { leak: Date.now() - 1000 };
+
+    await app._fireEdgeTriggers(scan({ all: [entry('leak', 'Basement')] }));
+    assert.deepEqual(calls.events, [['alarmCleared', 'Basement']]);
+    assert.deepEqual(summaries.map((x) => x[0]), ['cleared']);
+    assert.deepEqual(app.flagState.alarm, []);
+    assert.ok(!('leak' in app.problemSince.alarm));
+  });
+
+  test('unticking every alarm of a flagged device drops it silently, without a "cleared" report', async () => {
+    const { app, calls, summaries } = appWithWatched();
+    app.rules = [{
+      id: 'r1', matchType: 'id', matchValue: 'leak', alarmCapabilities: [],
+    }];
+    app._ruleIndex = scanner.buildRuleIndex(app.rules);
+    app.flagState = {
+      notReporting: [], lowBattery: [], lowBatteryConfirmed: [], alarm: ['leak'],
+    };
+    app.problemSince.alarm = { leak: Date.now() - 1000 };
+
+    await app._fireEdgeTriggers(scan({ all: [entry('leak', 'Basement')] }));
+    assert.deepEqual(calls.events, []);
+    assert.deepEqual(summaries, []);
+    assert.deepEqual(app.flagState.alarm, []);
+    assert.ok(!('leak' in app.problemSince.alarm));
+  });
+
+  test('master switch off: nothing counts, and the flagged device drops out without a "cleared" report', async () => {
+    const { app, calls, summaries } = appWithWatched();
+    app.config.alarmWatchEnabled = false;
+    app.lastScan = {
+      all: [entry('leak', 'Basement', water)], notReporting: [], lowBattery: [], alarm: ['leak'],
+    };
+    assert.deepEqual(app._alarmIds(), []);
+    assert.ok(!app._problemDevices().has('leak'));
+
+    app.flagState = {
+      notReporting: [], lowBattery: [], lowBatteryConfirmed: [], alarm: ['leak'],
+    };
+    await app._fireEdgeTriggers(scan({ all: [entry('leak', 'Basement')] }));
+    assert.deepEqual(calls.events, []);
+    assert.deepEqual(summaries, []);
+    assert.deepEqual(app.flagState.alarm, []);
+  });
+
+  test('an old flagState/problemSince without the alarm key does not break the scan', async () => {
+    const { app } = appWithWatched();
+    delete app.problemSince.alarm;
+    const leak = entry('leak', 'Basement', water);
+    await app._fireEdgeTriggers(scan({ all: [leak], alarm: [leak] }));
+    assert.deepEqual(app.flagState.alarm, ['leak']);
+  });
+
+  test('_alarmIds counts the device, and drops it as soon as the alarm is unticked', () => {
+    const { app } = appWithWatched();
+    app.lastScan = {
+      all: [entry('leak', 'Basement', water)], notReporting: [], lowBattery: [], alarm: ['leak'],
+    };
+    assert.deepEqual(app._alarmIds(), ['leak']);
+    assert.ok(app._problemDevices().has('leak'));
+
+    app.rules = [{
+      id: 'r1', matchType: 'id', matchValue: 'leak', alarmCapabilities: [],
+    }];
+    app._ruleIndex = scanner.buildRuleIndex(app.rules);
+    assert.deepEqual(app._alarmIds(), []);
+    assert.ok(!app._problemDevices().has('leak'));
+  });
+});

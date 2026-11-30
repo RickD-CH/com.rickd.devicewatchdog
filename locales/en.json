@@ -72,6 +72,7 @@
     "offline": "Not reporting",
     "unavailable": "Not reachable",
     "lowBattery": "Low battery",
+    "alarm": "Alarm active",
     "unmonitored": "Not monitored",
     "paused": "Paused",
     "specialRules": "Custom rules"
@@ -92,7 +93,9 @@
     "paused": "paused until __date__",
     "pausedIndefinite": "paused until resumed",
     "filterPinned": "staying visible",
-    "filterPinnedHint": "No longer matches the active filter after the last change, but stays visible while its details are open here - so you can keep adjusting it without the device vanishing."
+    "filterPinnedHint": "No longer matches the active filter after the last change, but stays visible while its details are open here - so you can keep adjusting it without the device vanishing.",
+    "alarm": "alarm",
+    "alarmHint": "A watched alarm was active at the last scan: __alarms__"
   },
   "meta": {
     "noScanResult": "No scan result yet",
@@ -200,7 +203,9 @@
     "capabilitiesLegend": "🟢 updated within the __hours__h \"Hours until offline\" threshold · 🔴 older than that · no colour = not used for this check (e.g. button/battery-only capabilities).",
     "capabilitiesLegendNone": "This device isn't checked for staleness (only battery is checked, or nothing here ever carries a meaningful timestamp), so values below aren't coloured.",
     "capabilitiesRefresh": "🔄 Refresh",
-    "capabilitiesRefreshing": "Refreshing…"
+    "capabilitiesRefreshing": "Refreshing…",
+    "groupAlarms": "Watch alarms",
+    "watchAlarmsHint": "Ticked alarms count as a problem while they are on at a scan (device list, virtual device, widget, Flow cards). Checked once per scan, not in real time. Only tick alarms that mean something is wrong for this device."
   },
   "recommend": {
     "label": "Recommendation",
@@ -246,11 +251,16 @@
     "timelineIncludeUnavailable": "Include unavailable",
     "timelineIncludeNotReporting": "Include not reporting",
     "timelineIncludeLowBattery": "Include low battery",
+    "timelineIncludeAlarm": "Include device alarms",
     "vdAlarmTitle": "Virtual device alarm",
     "vdAlarmHint": "The counters on the virtual Watchdog device always show the real numbers. This only controls which of them trip the summary alarm (alarm_generic) and which kinds of problem are included in the total \"Devices with a problem\" (each device counted once) and in the \"Latest problem device\" name.",
     "vdAlarmUnavailable": "Include unavailable",
     "vdAlarmNotReporting": "Include not reporting",
     "vdAlarmLowBattery": "Include low battery",
+    "vdAlarmAlarm": "Include device alarms",
+    "alarmWatchTitle": "Device alarms",
+    "alarmWatchLabel": "Watch alarms of devices",
+    "alarmWatchHint": "Off by default. When on, you can tick alarms per device under Details (e.g. water, smoke, tamper); a ticked alarm that is on at a scan counts as a problem. Adds the \"Alarm active\" tile in the Devices tab and the \"Devices with active alarm\" counter on the virtual Watchdog device.",
     "unavailableDelayLabel": "Delay before \"unavailable\" counts",
     "unavailableDelayHint": "0 = instant. Overridable per device via \"Details\". Delays the Flow trigger, summary trigger, timeline, log, and the virtual device's counter/alarm - not the live status shown in this UI or the condition cards.",
     "resetTitle": "Reset",
@@ -300,7 +310,9 @@
     "autoTestHeal": "__device__ needed an auto-test nudge to stay \"OK\"",
     "clearButton": "Clear log",
     "clearConfirm": "Really delete the log? This can't be undone.",
-    "clearFailed": "Clearing failed: __error__"
+    "clearFailed": "Clearing failed: __error__",
+    "alarm": "__device__: alarm active (__alarms__)",
+    "alarmCleared": "__device__: alarm cleared"
   },
   "save": {
     "saving": "Saving…",
@@ -321,7 +333,9 @@
     "invalidPause": "Invalid pause - use a number greater than 0, or a time like 06:00.",
     "deviceNotFound": "Device not found",
     "noTestableCapability": "No testable capability (onoff/dim) available",
-    "noCurrentValue": "No current value available"
+    "noCurrentValue": "No current value available",
+    "timelineAlarm": "🚨 __count__ device(s) with an active alarm: __devices__",
+    "timelineAlarmCleared": "🟢 __count__ device(s) alarm cleared: __devices__"
   },
   "widget": {
     "lowBattery": "Low battery",
@@ -335,6 +349,7 @@
     "loading": "Loading…",
     "scanNow": "Scan now",
     "scanning": "Scanning…",
-    "loadFailed": "Loading failed"
+    "loadFailed": "Loading failed",
+    "alarm": "Alarm"
   }
 }

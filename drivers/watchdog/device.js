@@ -12,6 +12,9 @@ const ALL_CAPABILITIES = [
   'devices_not_reporting_count', 'devices_unavailable_count', 'devices_low_battery_count', 'scan_now',
 ];
 
+// Only present while "Watch alarms" is switched on in the app settings - see syncAlarmCapability.
+const ALARM_CAPABILITY = 'devices_alarm_count';
+
 // Shown by devices_latest_problem while nothing is wrong.
 const NO_PROBLEM_DEVICE = '-';
 
@@ -30,11 +33,14 @@ class WatchdogDevice extends Homey.Device {
       }
     }
 
+    await this.syncAlarmCapability(!!(this.homey.app.config && this.homey.app.config.alarmWatchEnabled));
+
     this._counts = {
       problem: this.getCapabilityValue('devices_problem_count') || 0,
       notReporting: this.getCapabilityValue('devices_not_reporting_count') || 0,
       unavailable: this.getCapabilityValue('devices_unavailable_count') || 0,
       lowBattery: this.getCapabilityValue('devices_low_battery_count') || 0,
+      alarm: this.getCapabilityValue('devices_alarm_count') || 0,
       latest: this.getCapabilityValue('devices_latest_problem') || NO_PROBLEM_DEVICE,
     };
 
@@ -55,7 +61,8 @@ class WatchdogDevice extends Homey.Device {
     // _getLowBatteryDelaySeconds in app.js.
     const { app } = this.homey;
     await this.updateCounts({
-      notReportingCount: app.lastScan ? app.lastScan.notReporting.length : 0,
+      notReportingCount: app._countedNotReportingIds().length,
+      alarmCount: app._alarmIds().length,
       lowBatteryCount: app.flagState ? (app.flagState.lowBatteryConfirmed || []).length : 0,
       unavailableCount: app._countUnavailable(),
       problemCount: app._countProblemDevices(),
@@ -71,14 +78,32 @@ class WatchdogDevice extends Homey.Device {
   // problemCount (every device once, see App#_countProblemDevices) and latestProblemName (see
   // App#_latestProblemDeviceName: a name, null = nothing wrong, undefined = not known yet) are sent
   // with every update.
+  // Adds/removes the "Devices with active alarm" counter to match the app's "Watch alarms"
+  // switch. Removing it is fine here: it only exists while the feature is on, so a Flow can
+  // only use it while it is on anyway.
+  async syncAlarmCapability(enabled) {
+    try {
+      if (enabled && !this.hasCapability(ALARM_CAPABILITY)) {
+        this.log(`Ergänze Capability: ${ALARM_CAPABILITY}`);
+        await this.addCapability(ALARM_CAPABILITY);
+      } else if (!enabled && this.hasCapability(ALARM_CAPABILITY)) {
+        this.log(`Entferne Capability: ${ALARM_CAPABILITY}`);
+        await this.removeCapability(ALARM_CAPABILITY);
+      }
+    } catch (err) {
+      this.error(`Capability ${ALARM_CAPABILITY} konnte nicht angepasst werden:`, err);
+    }
+  }
+
   async updateCounts({
-    notReportingCount, unavailableCount, lowBatteryCount, problemCount, latestProblemName,
+    notReportingCount, unavailableCount, lowBatteryCount, alarmCount, problemCount, latestProblemName,
   } = {}) {
     if (problemCount !== undefined) this._counts.problem = problemCount;
     if (latestProblemName !== undefined) this._counts.latest = latestProblemName === null ? NO_PROBLEM_DEVICE : latestProblemName;
     if (notReportingCount !== undefined) this._counts.notReporting = notReportingCount;
     if (unavailableCount !== undefined) this._counts.unavailable = unavailableCount;
     if (lowBatteryCount !== undefined) this._counts.lowBattery = lowBatteryCount;
+    if (alarmCount !== undefined) this._counts.alarm = alarmCount;
 
     // The counts themselves always reflect the real numbers - only which of them can
     // flip the aggregate alarm is configurable (Einstellungen tab). Undefined (not yet
@@ -86,7 +111,8 @@ class WatchdogDevice extends Homey.Device {
     const { config } = this.homey.app;
     const alarm = (config.alarmIncludesNotReporting !== false && this._counts.notReporting > 0)
       || (config.alarmIncludesUnavailable !== false && this._counts.unavailable > 0)
-      || (config.alarmIncludesLowBattery !== false && this._counts.lowBattery > 0);
+      || (config.alarmIncludesLowBattery !== false && this._counts.lowBattery > 0)
+      || (config.alarmIncludesAlarm !== false && this._counts.alarm > 0);
 
     const updates = [
       this.setCapabilityValue('devices_problem_count', this._counts.problem),
@@ -96,6 +122,7 @@ class WatchdogDevice extends Homey.Device {
       this.setCapabilityValue('devices_low_battery_count', this._counts.lowBattery),
       this.setCapabilityValue('alarm_generic', alarm),
     ];
+    if (this.hasCapability(ALARM_CAPABILITY)) updates.push(this.setCapabilityValue(ALARM_CAPABILITY, this._counts.alarm || 0));
 
     await Promise.all(updates).catch((err) => this.error('Capability-Update fehlgeschlagen:', err));
   }

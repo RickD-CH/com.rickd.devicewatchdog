@@ -26,6 +26,10 @@ function makeDevice({ capabilities = [], values = {}, app = {} } = {}) {
     has.add(id);
     log.added.push(id);
   };
+  device.removeCapability = async (id) => {
+    has.delete(id);
+    log.removed = (log.removed || []).concat(id);
+  };
   device.getCapabilityValue = (id) => (has.has(id) ? values[id] ?? null : null);
   device.setCapabilityValue = async (id, value) => {
     values[id] = value;
@@ -41,6 +45,8 @@ function makeDevice({ capabilities = [], values = {}, app = {} } = {}) {
       lastScan: null,
       flagState: null,
       _countUnavailable: () => 0,
+      _countedNotReportingIds: () => [],
+      _alarmIds: () => [],
       _countProblemDevices: () => 0,
       _latestProblemDeviceName: () => null,
       runScan: async (source) => {
@@ -169,5 +175,36 @@ describe('virtual Watchdog device: capabilities of an already added device', () 
     };
     await device.onInit();
     assert.equal(listeners.scan_now, undefined);
+  });
+});
+
+describe('virtual Watchdog device: "Devices with active alarm" follows the "Watch alarms" switch', () => {
+  test('switch off: the counter is not added', async () => {
+    const { device, log, has } = makeDevice({ capabilities: ALL });
+    await device.onInit();
+    assert.deepEqual(log.added, []);
+    assert.ok(!has.has('devices_alarm_count'));
+  });
+
+  test('switch on: added on start and filled', async () => {
+    const { device, has, values } = makeDevice({
+      capabilities: ALL,
+      app: { config: { alarmWatchEnabled: true }, _alarmIds: () => ['a', 'b'] },
+    });
+    await device.onInit();
+    assert.ok(has.has('devices_alarm_count'));
+    assert.equal(values.devices_alarm_count, 2);
+  });
+
+  test('switched off later: removed again, and an active count no longer trips alarm_generic', async () => {
+    const { device, has, values } = makeDevice({
+      capabilities: [...ALL, 'devices_alarm_count'],
+      app: { config: { alarmWatchEnabled: true } },
+    });
+    await device.onInit();
+    await device.syncAlarmCapability(false);
+    assert.ok(!has.has('devices_alarm_count'));
+    await device.updateCounts({ alarmCount: 0 });
+    assert.equal(values.alarm_generic, false);
   });
 });

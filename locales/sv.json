@@ -72,6 +72,7 @@
     "offline": "Rapporterar inte",
     "unavailable": "Onåbar",
     "lowBattery": "Lågt batteri",
+    "alarm": "Larm aktivt",
     "unmonitored": "Inte övervakade",
     "paused": "Pausade",
     "specialRules": "Egna regler"
@@ -92,7 +93,9 @@
     "paused": "pausad till __date__",
     "pausedIndefinite": "pausad tills den återupptas",
     "filterPinned": "förblir synlig",
-    "filterPinnedHint": "Matchar inte längre det aktiva filtret efter den senaste ändringen, men förblir synlig medan dess detaljer är öppna här - så att du kan fortsätta justera den utan att enheten försvinner."
+    "filterPinnedHint": "Matchar inte längre det aktiva filtret efter den senaste ändringen, men förblir synlig medan dess detaljer är öppna här - så att du kan fortsätta justera den utan att enheten försvinner.",
+    "alarm": "larm",
+    "alarmHint": "Ett bevakat larm var aktivt vid senaste skanningen: __alarms__"
   },
   "meta": {
     "noScanResult": "Inget skanningsresultat än",
@@ -200,7 +203,9 @@
     "capabilitiesLegend": "🟢 uppdaterad inom tröskelvärdet \"Timmar tills offline\" på __hours__h · 🔴 äldre än så · ingen färg = används inte för den här kontrollen (t.ex. knapp-/endast-batteri-capabilities).",
     "capabilitiesLegendNone": "Den här enheten kontrolleras inte för inaktuella data (bara batteriet kontrolleras, eller så har inget här någonsin en meningsfull tidsstämpel), så värdena nedan är inte färgade.",
     "capabilitiesRefresh": "🔄 Uppdatera",
-    "capabilitiesRefreshing": "Uppdaterar…"
+    "capabilitiesRefreshing": "Uppdaterar…",
+    "groupAlarms": "Bevaka larm",
+    "watchAlarmsHint": "Markerade larm räknas som ett problem så länge de är på vid en skanning (enhetslistan, virtuell enhet, widget, Flow-kort). Kontrolleras en gång per skanning, inte i realtid. Markera bara larm som betyder att något är fel för den här enheten."
   },
   "recommend": {
     "label": "Rekommendation",
@@ -246,11 +251,16 @@
     "timelineIncludeUnavailable": "Inkludera otillgängliga",
     "timelineIncludeNotReporting": "Inkludera enheter som inte rapporterar",
     "timelineIncludeLowBattery": "Inkludera lågt batteri",
+    "timelineIncludeAlarm": "Inkludera enhetslarm",
     "vdAlarmTitle": "Larm för virtuell enhet",
     "vdAlarmHint": "Räknarna på den virtuella Watchdog-enheten visar alltid de verkliga siffrorna. Det här styr bara vilka av dem som utlöser sammanfattningslarmet (alarm_generic) och vilka typer av problem som ingår i summan \"Enheter med problem\" (varje enhet räknas en gång) och i namnet \"Senaste problemenhet\".",
     "vdAlarmUnavailable": "Inkludera otillgängliga",
     "vdAlarmNotReporting": "Inkludera enheter som inte rapporterar",
     "vdAlarmLowBattery": "Inkludera lågt batteri",
+    "vdAlarmAlarm": "Inkludera enhetslarm",
+    "alarmWatchTitle": "Enhetslarm",
+    "alarmWatchLabel": "Bevaka larm från enheter",
+    "alarmWatchHint": "Av som standard. När det är på kan du markera larm per enhet under Detaljer (t.ex. vatten, rök, sabotage); ett markerat larm som är på vid en skanning räknas som ett problem. Lägger till rutan \"Larm aktivt\" i fliken Enheter och räknaren \"Enheter med aktivt larm\" på den virtuella Watchdog-enheten.",
     "unavailableDelayLabel": "Fördröjning innan \"otillgänglig\" räknas",
     "unavailableDelayHint": "0 = direkt. Kan åsidosättas per enhet via \"Detaljer\". Fördröjer Flow-triggern, sammanfattningstriggern, tidslinjen, loggen och den virtuella enhetens räknare/larm - inte den live-status som visas i det här gränssnittet eller villkorskorten.",
     "resetTitle": "Återställ",
@@ -300,7 +310,9 @@
     "autoTestHeal": "__device__ behövde en autotest-knuff för att förbli \"OK\"",
     "clearButton": "Rensa logg",
     "clearConfirm": "Vill du verkligen radera loggen? Detta kan inte ångras.",
-    "clearFailed": "Rensningen misslyckades: __error__"
+    "clearFailed": "Rensningen misslyckades: __error__",
+    "alarm": "__device__: larm aktivt (__alarms__)",
+    "alarmCleared": "__device__: larm upphört"
   },
   "save": {
     "saving": "Sparar…",
@@ -321,7 +333,9 @@
     "invalidPause": "Ogiltig paus - ange ett tal större än 0 eller ett klockslag som 06:00.",
     "deviceNotFound": "Enheten hittades inte",
     "noTestableCapability": "Ingen testbar capability (onoff/dim) tillgänglig",
-    "noCurrentValue": "Inget aktuellt värde tillgängligt"
+    "noCurrentValue": "Inget aktuellt värde tillgängligt",
+    "timelineAlarm": "🚨 __count__ enhet(er) med aktivt larm: __devices__",
+    "timelineAlarmCleared": "🟢 __count__ enhet(er) larm upphört: __devices__"
   },
   "widget": {
     "lowBattery": "Lågt batteri",
@@ -335,6 +349,7 @@
     "loading": "Laddar…",
     "scanNow": "Skanna nu",
     "scanning": "Skannar…",
-    "loadFailed": "Inläsningen misslyckades"
+    "loadFailed": "Inläsningen misslyckades",
+    "alarm": "Larm"
   }
 }

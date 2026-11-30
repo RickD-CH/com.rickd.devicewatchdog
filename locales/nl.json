@@ -72,6 +72,7 @@
     "offline": "Rapporteert niet",
     "unavailable": "Onbereikbaar",
     "lowBattery": "Lage batterij",
+    "alarm": "Alarm actief",
     "unmonitored": "Niet bewaakt",
     "paused": "Gepauzeerd",
     "specialRules": "Eigen regels"
@@ -92,7 +93,9 @@
     "paused": "gepauzeerd tot __date__",
     "pausedIndefinite": "gepauzeerd tot hervatten",
     "filterPinned": "blijft zichtbaar",
-    "filterPinnedHint": "Voldoet na de laatste wijziging niet meer aan het actieve filter, maar blijft zichtbaar zolang de details hier openstaan - zodat je het kunt blijven aanpassen zonder dat het apparaat verdwijnt."
+    "filterPinnedHint": "Voldoet na de laatste wijziging niet meer aan het actieve filter, maar blijft zichtbaar zolang de details hier openstaan - zodat je het kunt blijven aanpassen zonder dat het apparaat verdwijnt.",
+    "alarm": "alarm",
+    "alarmHint": "Een bewaakt alarm was actief bij de laatste scan: __alarms__"
   },
   "meta": {
     "noScanResult": "Nog geen scanresultaat",
@@ -200,7 +203,9 @@
     "capabilitiesLegend": "🟢 bijgewerkt binnen de drempel \"Uren tot offline\" van __hours__h · 🔴 ouder dan dat · geen kleur = niet gebruikt voor deze controle (bijv. knop-/alleen-batterij-capabilities).",
     "capabilitiesLegendNone": "Dit apparaat wordt niet gecontroleerd op verouderde data (alleen de batterij wordt gecontroleerd, of niets hier heeft ooit een zinvolle tijdstempel), dus de waarden hieronder zijn niet gekleurd.",
     "capabilitiesRefresh": "🔄 Vernieuwen",
-    "capabilitiesRefreshing": "Vernieuwen…"
+    "capabilitiesRefreshing": "Vernieuwen…",
+    "groupAlarms": "Alarmen bewaken",
+    "watchAlarmsHint": "Aangevinkte alarmen tellen als probleem zolang ze bij een scan aan staan (apparatenlijst, virtueel apparaat, widget, Flow-kaarten). Wordt één keer per scan gecontroleerd, niet in realtime. Vink alleen alarmen aan die bij dit apparaat op een probleem wijzen."
   },
   "recommend": {
     "label": "Aanbeveling",
@@ -246,11 +251,16 @@
     "timelineIncludeUnavailable": "Niet-beschikbare meenemen",
     "timelineIncludeNotReporting": "Niet-rapporterende meenemen",
     "timelineIncludeLowBattery": "Lage batterij meenemen",
+    "timelineIncludeAlarm": "Apparaatalarmen meenemen",
     "vdAlarmTitle": "Alarm virtueel apparaat",
     "vdAlarmHint": "De tellers op het virtuele Watchdog-apparaat tonen altijd de echte aantallen. Dit bepaalt alleen welke ervan het samenvattingsalarm (alarm_generic) laten afgaan en welke soorten problemen meetellen in het totaal \"Apparaten met een probleem\" (elk apparaat telt één keer) en in de naam \"Laatste probleemapparaat\".",
     "vdAlarmUnavailable": "Niet-beschikbare meenemen",
     "vdAlarmNotReporting": "Niet-rapporterende meenemen",
     "vdAlarmLowBattery": "Lage batterij meenemen",
+    "vdAlarmAlarm": "Apparaatalarmen meenemen",
+    "alarmWatchTitle": "Apparaatalarmen",
+    "alarmWatchLabel": "Alarmen van apparaten bewaken",
+    "alarmWatchHint": "Standaard uit. Ingeschakeld kun je per apparaat bij Details alarmen aanvinken (bijv. water, rook, sabotage); een aangevinkt alarm dat bij een scan aan staat telt als probleem. Voegt de tegel \"Alarm actief\" in het tabblad Apparaten en de teller \"Apparaten met actief alarm\" op het virtuele Watchdog-apparaat toe.",
     "unavailableDelayLabel": "Vertraging voordat \"niet beschikbaar\" meetelt",
     "unavailableDelayHint": "0 = direct. Per apparaat te overschrijven via \"Details\". Vertraagt de Flow-trigger, de samenvattingstrigger, de tijdlijn, het logboek en de teller/het alarm van het virtuele apparaat - niet de live status in deze interface of de voorwaardekaarten.",
     "resetTitle": "Reset",
@@ -300,7 +310,9 @@
     "autoTestHeal": "__device__ had een automatische test-por nodig om \"OK\" te blijven",
     "clearButton": "Logboek wissen",
     "clearConfirm": "Het logboek echt verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "clearFailed": "Wissen mislukt: __error__"
+    "clearFailed": "Wissen mislukt: __error__",
+    "alarm": "__device__: alarm actief (__alarms__)",
+    "alarmCleared": "__device__: alarm opgeheven"
   },
   "save": {
     "saving": "Opslaan…",
@@ -321,7 +333,9 @@
     "invalidPause": "Ongeldige pauze - geef een getal groter dan 0 of een tijdstip zoals 06:00 op.",
     "deviceNotFound": "Apparaat niet gevonden",
     "noTestableCapability": "Geen testbare capability (onoff/dim) beschikbaar",
-    "noCurrentValue": "Geen huidige waarde beschikbaar"
+    "noCurrentValue": "Geen huidige waarde beschikbaar",
+    "timelineAlarm": "🚨 __count__ apparaat/apparaten met actief alarm: __devices__",
+    "timelineAlarmCleared": "🟢 __count__ apparaat/apparaten alarm opgeheven: __devices__"
   },
   "widget": {
     "lowBattery": "Lage batterij",
@@ -335,6 +349,7 @@
     "loading": "Laden…",
     "scanNow": "Nu scannen",
     "scanning": "Scannen…",
-    "loadFailed": "Laden mislukt"
+    "loadFailed": "Laden mislukt",
+    "alarm": "Alarm"
   }
 }

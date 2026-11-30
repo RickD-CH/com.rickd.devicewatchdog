@@ -72,6 +72,7 @@
     "offline": "Rapporterer ikke",
     "unavailable": "Ikke nåbar",
     "lowBattery": "Lavt batteri",
+    "alarm": "Alarm aktiv",
     "unmonitored": "Ikke overvåket",
     "paused": "Pauset",
     "specialRules": "Egne regler"
@@ -92,7 +93,9 @@
     "paused": "pauset til __date__",
     "pausedIndefinite": "på pause til den gjenopptas",
     "filterPinned": "forblir synlig",
-    "filterPinnedHint": "Samsvarer ikke lenger med det aktive filteret etter siste endring, men forblir synlig mens detaljene er åpne her - slik at du kan fortsette å justere den uten at enheten forsvinner."
+    "filterPinnedHint": "Samsvarer ikke lenger med det aktive filteret etter siste endring, men forblir synlig mens detaljene er åpne her - slik at du kan fortsette å justere den uten at enheten forsvinner.",
+    "alarm": "alarm",
+    "alarmHint": "En overvåket alarm var aktiv ved siste skanning: __alarms__"
   },
   "meta": {
     "noScanResult": "Ingen skanningsresultat ennå",
@@ -200,7 +203,9 @@
     "capabilitiesLegend": "🟢 oppdatert innenfor terskelen \"Timer til offline\" på __hours__h · 🔴 eldre enn det · ingen farge = ikke brukt til denne kontrollen (f.eks. knapp-/kun-batteri-capabilities).",
     "capabilitiesLegendNone": "Denne enheten kontrolleres ikke for utdaterte data (bare batteriet sjekkes, eller ingenting her har noen gang et meningsfullt tidsstempel), så verdiene nedenfor er ikke farget.",
     "capabilitiesRefresh": "🔄 Oppdater",
-    "capabilitiesRefreshing": "Oppdaterer…"
+    "capabilitiesRefreshing": "Oppdaterer…",
+    "groupAlarms": "Overvåk alarmer",
+    "watchAlarmsHint": "Avkryssede alarmer teller som et problem så lenge de er på ved en skanning (enhetslisten, virtuell enhet, widget, Flow-kort). Sjekkes én gang per skanning, ikke i sanntid. Kryss bare av alarmer som betyr at noe er galt for denne enheten."
   },
   "recommend": {
     "label": "Anbefaling",
@@ -246,11 +251,16 @@
     "timelineIncludeUnavailable": "Ta med utilgjengelige",
     "timelineIncludeNotReporting": "Ta med de som ikke rapporterer",
     "timelineIncludeLowBattery": "Ta med lavt batteri",
+    "timelineIncludeAlarm": "Ta med enhetsalarmer",
     "vdAlarmTitle": "Alarm for virtuell enhet",
     "vdAlarmHint": "Tellerne på den virtuelle Watchdog-enheten viser alltid de faktiske tallene. Dette styrer bare hvilke av dem som utløser sammendragsalarmen (alarm_generic) og hvilke typer problemer som inngår i summen \"Enheter med problem\" (hver enhet telles én gang) og i navnet \"Siste problemenhet\".",
     "vdAlarmUnavailable": "Ta med utilgjengelige",
     "vdAlarmNotReporting": "Ta med de som ikke rapporterer",
     "vdAlarmLowBattery": "Ta med lavt batteri",
+    "vdAlarmAlarm": "Ta med enhetsalarmer",
+    "alarmWatchTitle": "Enhetsalarmer",
+    "alarmWatchLabel": "Overvåk alarmer fra enheter",
+    "alarmWatchHint": "Av som standard. Når det er på, kan du krysse av alarmer per enhet under Detaljer (f.eks. vann, røyk, sabotasje); en avkrysset alarm som er på ved en skanning teller som et problem. Legger til flisen \"Alarm aktiv\" i fanen Enheter og telleren \"Enheter med aktiv alarm\" på den virtuelle Watchdog-enheten.",
     "unavailableDelayLabel": "Forsinkelse før \"utilgjengelig\" teller",
     "unavailableDelayHint": "0 = umiddelbart. Kan overstyres per enhet via \"Detaljer\". Forsinker Flow-triggeren, sammendragstriggeren, tidslinjen, loggen og den virtuelle enhetens teller/alarm - ikke den live statusen som vises i dette grensesnittet eller betingelseskortene.",
     "resetTitle": "Tilbakestill",
@@ -300,7 +310,9 @@
     "autoTestHeal": "__device__ trengte et autotest-dytt for å forbli \"OK\"",
     "clearButton": "Tøm logg",
     "clearConfirm": "Virkelig slette loggen? Dette kan ikke angres.",
-    "clearFailed": "Tømmingen mislyktes: __error__"
+    "clearFailed": "Tømmingen mislyktes: __error__",
+    "alarm": "__device__: alarm aktiv (__alarms__)",
+    "alarmCleared": "__device__: alarm opphevet"
   },
   "save": {
     "saving": "Lagrer…",
@@ -321,7 +333,9 @@
     "invalidPause": "Ugyldig pause - oppgi et tall større enn 0 eller et klokkeslett som 06:00.",
     "deviceNotFound": "Enheten ble ikke funnet",
     "noTestableCapability": "Ingen testbar capability (onoff/dim) tilgjengelig",
-    "noCurrentValue": "Ingen nåværende verdi tilgjengelig"
+    "noCurrentValue": "Ingen nåværende verdi tilgjengelig",
+    "timelineAlarm": "🚨 __count__ enhet(er) med aktiv alarm: __devices__",
+    "timelineAlarmCleared": "🟢 __count__ enhet(er) alarm opphevet: __devices__"
   },
   "widget": {
     "lowBattery": "Lavt batteri",
@@ -335,6 +349,7 @@
     "loading": "Laster…",
     "scanNow": "Skann nå",
     "scanning": "Skanner…",
-    "loadFailed": "Lasting mislyktes"
+    "loadFailed": "Lasting mislyktes",
+    "alarm": "Alarm"
   }
 }

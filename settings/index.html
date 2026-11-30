@@ -603,6 +603,15 @@
     </div>
 
     <div class="card">
+      <h2 id="h2-alarm-watch">Geräte-Alarme</h2>
+      <div class="field-row toggle-row">
+        <label for="cfg-alarm-watch" id="lbl-alarm-watch">Alarme von Geräten überwachen</label>
+        <label class="switch"><input type="checkbox" id="cfg-alarm-watch" /><span class="slider"></span></label>
+      </div>
+      <p class="hint" id="hint-alarm-watch"></p>
+    </div>
+
+    <div class="card">
       <h2 id="h2-notifications">Benachrichtigungen</h2>
       <div class="field-row toggle-row">
         <label for="cfg-timeline-notifications" id="lbl-timeline-notifications">Zeitleisten-Meldung bei neuen Problemen</label>
@@ -622,6 +631,10 @@
         <label for="cfg-timeline-low-battery" id="lbl-timeline-low-battery">Niedriger Akku einbeziehen</label>
         <label class="switch"><input type="checkbox" id="cfg-timeline-low-battery" /><span class="slider"></span></label>
       </div>
+      <div class="field-row toggle-row" id="row-timeline-alarm">
+        <label for="cfg-timeline-alarm" id="lbl-timeline-alarm">Geräte-Alarme einbeziehen</label>
+        <label class="switch"><input type="checkbox" id="cfg-timeline-alarm" /><span class="slider"></span></label>
+      </div>
     </div>
 
     <div class="card">
@@ -638,6 +651,10 @@
       <div class="field-row toggle-row">
         <label for="cfg-alarm-low-battery" id="lbl-alarm-low-battery">Niedriger Akku einbeziehen</label>
         <label class="switch"><input type="checkbox" id="cfg-alarm-low-battery" /><span class="slider"></span></label>
+      </div>
+      <div class="field-row toggle-row" id="row-alarm-alarm">
+        <label for="cfg-alarm-alarm" id="lbl-alarm-alarm">Geräte-Alarme einbeziehen</label>
+        <label class="switch"><input type="checkbox" id="cfg-alarm-alarm" /><span class="slider"></span></label>
       </div>
     </div>
 
@@ -875,6 +892,11 @@
         document.getElementById('lbl-alarm-unavailable').textContent = Homey.__('settingsTab.vdAlarmUnavailable');
         document.getElementById('lbl-alarm-not-reporting').textContent = Homey.__('settingsTab.vdAlarmNotReporting');
         document.getElementById('lbl-alarm-low-battery').textContent = Homey.__('settingsTab.vdAlarmLowBattery');
+        document.getElementById('lbl-alarm-alarm').textContent = Homey.__('settingsTab.vdAlarmAlarm');
+        document.getElementById('lbl-timeline-alarm').textContent = Homey.__('settingsTab.timelineIncludeAlarm');
+        document.getElementById('h2-alarm-watch').textContent = Homey.__('settingsTab.alarmWatchTitle');
+        document.getElementById('lbl-alarm-watch').textContent = Homey.__('settingsTab.alarmWatchLabel');
+        document.getElementById('hint-alarm-watch').textContent = Homey.__('settingsTab.alarmWatchHint');
         document.getElementById('h2-display').textContent = Homey.__('settingsTab.displayTitle');
         document.getElementById('lbl-color-theme').textContent = Homey.__('settingsTab.colorThemeLabel');
         document.getElementById('hint-color-theme').textContent = Homey.__('settingsTab.colorThemeHint');
@@ -1110,6 +1132,10 @@
         document.getElementById('cfg-alarm-unavailable').checked = c.alarmIncludesUnavailable !== false;
         document.getElementById('cfg-alarm-not-reporting').checked = c.alarmIncludesNotReporting !== false;
         document.getElementById('cfg-alarm-low-battery').checked = c.alarmIncludesLowBattery !== false;
+        document.getElementById('cfg-alarm-alarm').checked = c.alarmIncludesAlarm !== false;
+        document.getElementById('cfg-timeline-alarm').checked = c.timelineIncludesAlarm !== false;
+        document.getElementById('cfg-alarm-watch').checked = !!c.alarmWatchEnabled;
+        applyAlarmWatchRows(!!c.alarmWatchEnabled);
         document.getElementById('cfg-high-contrast').checked = !!c.highContrastText;
         document.getElementById('cfg-color-theme').value = c.colorTheme || 'auto';
         document.getElementById('cfg-recommendation-basis').value = c.recommendationBasis === 'avg' ? 'avg' : 'max';
@@ -1117,6 +1143,18 @@
         document.getElementById('row-interval-minutes').style.display = c.scanIntervalEnabled ? '' : 'none';
         applyHighContrast(!!c.highContrastText);
         applyColorTheme(c.colorTheme || 'auto');
+      }
+
+      // The two "include device alarms" rows only make sense while "Watch alarms" is on.
+      function applyAlarmWatchRows(enabled) {
+        document.getElementById('row-timeline-alarm').style.display = enabled ? '' : 'none';
+        document.getElementById('row-alarm-alarm').style.display = enabled ? '' : 'none';
+      }
+
+      // "Watch alarms" master switch (state.config.alarmWatchEnabled): off = no tile, badge or
+      // Details section in the Devices tab, whatever per-device alarms are still ticked.
+      function alarmWatchOn() {
+        return !!(state.config && state.config.alarmWatchEnabled);
       }
 
       function applyHighContrast(enabled) {
@@ -1154,6 +1192,9 @@
           alarmIncludesUnavailable: document.getElementById('cfg-alarm-unavailable').checked,
           alarmIncludesNotReporting: document.getElementById('cfg-alarm-not-reporting').checked,
           alarmIncludesLowBattery: document.getElementById('cfg-alarm-low-battery').checked,
+          alarmIncludesAlarm: document.getElementById('cfg-alarm-alarm').checked,
+          timelineIncludesAlarm: document.getElementById('cfg-timeline-alarm').checked,
+          alarmWatchEnabled: document.getElementById('cfg-alarm-watch').checked,
           highContrastText: document.getElementById('cfg-high-contrast').checked,
           colorTheme: document.getElementById('cfg-color-theme').value,
           // type="text" (not type="number") specifically so "." always works regardless of
@@ -1180,7 +1221,7 @@
             id: genId(), matchType: 'id', matchValue: id, label: name,
             notReportingHours: null, batteryThreshold: null,
             excludeBattery: false, onlyCheckBattery: false, excludeAll: false,
-            excludeFromUnavailable: false, excludeFromNotReporting: false, unavailableDelaySeconds: null, lowBatteryDelaySeconds: null,
+            excludeFromUnavailable: false, excludeFromNotReporting: false, alarmCapabilities: [], unavailableDelaySeconds: null, lowBatteryDelaySeconds: null,
             includeLastSeenForReporting: null, pausedUntil: null, batteryTypeOverride: null,
             autoTestOnStale: false, autoTestTriggerOnHeal: false, includeBatteryForReporting: true,
             dismissedRecommendedHours: null,
@@ -1191,11 +1232,16 @@
         return rule;
       }
 
+      function hasWatchedAlarms(rule) {
+        return !!(rule && Array.isArray(rule.alarmCapabilities) && rule.alarmCapabilities.length);
+      }
+
       function cleanupDeviceRule(id) {
         var rule = getDeviceRule(id);
         if (!rule) return;
         var isEmpty = !rule.excludeAll && rule.notReportingHours == null && rule.batteryThreshold == null
           && !rule.excludeBattery && !rule.onlyCheckBattery && !rule.excludeFromUnavailable && !rule.excludeFromNotReporting
+          && !hasWatchedAlarms(rule)
           && rule.unavailableDelaySeconds == null && rule.lowBatteryDelaySeconds == null
           && rule.includeLastSeenForReporting == null
           && rule.pausedUntil == null && !rule.batteryTypeOverride
@@ -1231,9 +1277,15 @@
         // "Ignore unavailable" device never shows as unreachable (state.unavailableIds is
         // already filtered server-side). The raw scanEntry.status stays NOK underneath.
         var notReporting = !!(scanEntry && scanEntry.status === 'NOK') && !(rule && rule.excludeFromNotReporting);
+        // "Watch alarms": active at the last scan AND still ticked - unticking takes effect
+        // right away, same as the backend's _alarmIds.
+        var watched = (rule && rule.alarmCapabilities) || [];
+        var activeAlarms = (alarmWatchOn() && scanEntry && scanEntry.alarms ? scanEntry.alarms : []).filter(function (a) {
+          return watched.indexOf(a.id) !== -1;
+        });
         return {
           device: device, rule: rule, monitored: monitored, scanEntry: scanEntry, isLowBattery: isLowBattery, unavailable: unavailable,
-          notReporting: notReporting,
+          notReporting: notReporting, activeAlarms: activeAlarms,
           paused: paused, pauseDate: rule ? rule.pausedUntil : null,
         };
       }
@@ -1271,6 +1323,10 @@
         // (e.g. it sent data minutes ago, then dropped off the network).
         if (view.unavailable) {
           return '<span class="badge nok" title="' + escapeHtml(Homey.__('badge.unreachableHint')) + '">' + Homey.__('badge.offline') + '</span>';
+        }
+        if (view.activeAlarms && view.activeAlarms.length) {
+          var alarmNames = view.activeAlarms.map(function (a) { return a.title; }).join(', ');
+          return '<span class="badge nok" title="' + escapeHtml(Homey.__('badge.alarmHint', { alarms: alarmNames })) + '">' + Homey.__('badge.alarm') + '</span>';
         }
         if (view.scanEntry) {
           if (view.notReporting) {
@@ -1652,6 +1708,19 @@
           '</div>'
         : '';
 
+        // "Watch alarms" - opt-in per device and per alarm capability, only offered for
+        // devices that have alarm_* capabilities at all (alarm_battery excluded server-side).
+        var alarmCaps = alarmWatchOn() ? (d.alarmCapabilities || []) : [];
+        var watchedAlarms = r.alarmCapabilities || [];
+        var alarmsInner = alarmCaps.length ? '' +
+          '<p class="hint">' + Homey.__('advanced.watchAlarmsHint') + '</p>' +
+          alarmCaps.map(function (cap) {
+            return '<label class="f chk"><input type="checkbox" data-field="alarmCap" data-cap="' + escapeHtml(cap.id) + '" data-id="' + id + '"'
+              + (watchedAlarms.indexOf(cap.id) !== -1 ? ' checked' : '') + ' /> ' + escapeHtml(cap.title)
+              + (cap.title !== cap.id ? ' <span class="hint" style="margin:0;">(' + escapeHtml(cap.id) + ')</span>' : '') + '</label>';
+          }).join('')
+        : '';
+
         // Picking a value only fills a draft - the pause itself is applied by the button. iOS
         // pre-fills "now" and fires change the moment the picker opens, which used to pause
         // the device (and drop it out of the list) before the user had chosen anything.
@@ -1672,6 +1741,7 @@
           advGroup(Homey.__('advanced.groupNotReporting'), notReportingInner) +
           advGroup(Homey.__('advanced.groupUnavailable'), unavailableInner) +
           advGroup(Homey.__('advanced.groupBattery'), batteryInner) +
+          advGroup(Homey.__('advanced.groupAlarms'), alarmsInner) +
           advGroup(Homey.__('advanced.groupPause'), pauseInner) +
           advGroup(Homey.__('advanced.groupBulk'), applyToAppButtonHtml(view) + bulkIgnoreHtml(view)) +
           (hasSpecialRules(view) ? advGroup(Homey.__('advanced.groupReset'), '<button class="btn small link" data-action="reset-rule" data-id="' + id + '">' + Homey.__('advanced.resetButton') + '</button>') : '') +
@@ -1943,6 +2013,7 @@
         var r = view.rule;
         return !!(r && (r.notReportingHours != null || r.batteryThreshold != null
           || r.excludeBattery || r.onlyCheckBattery || r.excludeFromUnavailable || r.excludeFromNotReporting
+          || hasWatchedAlarms(r)
           || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
           || r.includeLastSeenForReporting != null
           || r.batteryTypeOverride || r.autoTestOnStale || r.includeBatteryForReporting === false
@@ -1978,6 +2049,7 @@
 
       function priority(view) {
         if (view.unavailable) return 0;
+        if (view.activeAlarms && view.activeAlarms.length) return 0;
         if (view.notReporting) return 0;
         if (view.isLowBattery) return 1;
         if (!view.scanEntry) return 2;
@@ -1989,6 +2061,7 @@
           case 'unavailable': return view.unavailable;
           case 'offline': return view.notReporting;
           case 'lowBattery': return view.isLowBattery;
+          case 'alarm': return !!(view.activeAlarms && view.activeAlarms.length);
           // Deliberately excludeAll-only, not "!monitored" - a paused device is also
           // "!monitored" but has its own separate "paused" tile/filter below, so the two
           // stay mutually exclusive and match what unmonitoredTotal actually counts.
@@ -2228,6 +2301,18 @@
         }).length : 0;
         var unavailableTotal = state.unavailableIds.length;
         var lowBatt = state.lastScan ? state.lastScan.lowBattery.length : 0;
+        // Must mirror matchesFilter('alarm') - active at the last scan AND still ticked.
+        var alarmTotal = 0;
+        if (alarmWatchOn() && state.lastScan && state.lastScan.alarm && state.lastScan.alarm.length) {
+          var alarmSet = {};
+          state.lastScan.alarm.forEach(function (aid) { alarmSet[aid] = true; });
+          alarmTotal = state.lastScan.all.filter(function (entry) {
+            if (!alarmSet[entry.id] || !entry.alarms) return false;
+            var ar = getDeviceRule(entry.id);
+            var watchedIds = (ar && ar.alarmCapabilities) || [];
+            return entry.alarms.some(function (a) { return watchedIds.indexOf(a.id) !== -1; });
+          }).length;
+        }
         var unmonitoredTotal = state.rules.filter(function (r) { return r.matchType === 'id' && r.excludeAll; }).length;
         // Must mirror matchesFilter('paused') (i.e. isRulePaused) exactly, same
         // "tile count and click-filter must agree" requirement as the other tiles.
@@ -2238,7 +2323,8 @@
         var specialRulesTotal = state.rules.filter(function (r) {
           return r.matchType === 'id' && !r.excludeAll
             && (r.notReportingHours != null || r.batteryThreshold != null || r.excludeBattery || r.onlyCheckBattery
-              || r.excludeFromUnavailable || r.excludeFromNotReporting || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
+              || r.excludeFromUnavailable || r.excludeFromNotReporting || hasWatchedAlarms(r)
+              || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
               || r.includeLastSeenForReporting != null
               || r.batteryTypeOverride || r.autoTestOnStale || r.includeBatteryForReporting === false
               || r.dismissedRecommendedHours != null
@@ -2257,6 +2343,7 @@
           statCard('offline', offline, 'var(--color-nok)', Homey.__('stats.offline')) +
           statCard('unavailable', unavailableTotal, 'var(--color-nok)', Homey.__('stats.unavailable')) +
           statCard('lowBattery', lowBatt, 'var(--color-warn)', Homey.__('stats.lowBattery')) +
+          (alarmWatchOn() ? statCard('alarm', alarmTotal, 'var(--color-nok)', Homey.__('stats.alarm')) : '') +
           statCard('unmonitored', unmonitoredTotal, null, Homey.__('stats.unmonitored')) +
           statCard('paused', pausedTotal, null, Homey.__('stats.paused')) +
           statCard('specialRules', specialRulesTotal, '#1a73e8', Homey.__('stats.specialRules'));
@@ -2365,6 +2452,8 @@
           sr.onlyCheckBattery = !!r.onlyCheckBattery;
           sr.excludeFromUnavailable = !!r.excludeFromUnavailable;
           sr.excludeFromNotReporting = !!r.excludeFromNotReporting;
+          // Same driver = same capabilities, so the ticked alarm ids carry over as-is.
+          sr.alarmCapabilities = (r.alarmCapabilities || []).slice();
           sr.unavailableDelaySeconds = r.unavailableDelaySeconds != null ? r.unavailableDelaySeconds : null;
           sr.lowBatteryDelaySeconds = r.lowBatteryDelaySeconds != null ? r.lowBatteryDelaySeconds : null;
           sr.includeLastSeenForReporting = r.includeLastSeenForReporting != null ? r.includeLastSeenForReporting : null;
@@ -2426,6 +2515,7 @@
               rule.onlyCheckBattery = false;
               rule.excludeFromUnavailable = false;
               rule.excludeFromNotReporting = false;
+              rule.alarmCapabilities = [];
               rule.unavailableDelaySeconds = null;
               rule.lowBatteryDelaySeconds = null;
               rule.includeLastSeenForReporting = null;
@@ -2634,7 +2724,13 @@
           var editedDevice = state.devices.find(function (dv) { return dv.id === id; });
           var r = ensureDeviceRule(id, editedDevice ? editedDevice.name : '');
           var needsRerender = false;
-          if (e.target.type === 'checkbox') {
+          if (field === 'alarmCap') {
+            var capId = e.target.dataset.cap;
+            var list = (r.alarmCapabilities || []).filter(function (c) { return c !== capId; });
+            if (e.target.checked) list.push(capId);
+            r.alarmCapabilities = list;
+            needsRerender = true;
+          } else if (e.target.type === 'checkbox') {
             r[field] = e.target.checked;
             // Mutually exclusive - combined they'd silently monitor nothing at all:
             // onlyCheckBattery skips the reporting check, excludeBattery skips the
@@ -2780,6 +2876,7 @@
       var LOG_ICONS = {
         notReporting: '📡', lowBattery: '🔋', unavailable: '🔌', testSuccess: '✅', testFailure: '❌',
         available: '🟢', notReportingRecovered: '🟢', lowBatteryRecovered: '🟢', autoTestHeal: '🩹',
+        alarm: '🚨', alarmCleared: '🟢',
       };
 
       function logEntryText(entry) {
@@ -2796,6 +2893,8 @@
           case 'testSuccess': return Homey.__('log.testSuccess', { device: entry.device });
           case 'testFailure': return Homey.__('log.testFailure', { device: entry.device, error: entry.detail || '' });
           case 'autoTestHeal': return Homey.__('log.autoTestHeal', { device: entry.device });
+          case 'alarm': return Homey.__('log.alarm', { device: entry.device, alarms: entry.detail || '' });
+          case 'alarmCleared': return Homey.__('log.alarmCleared', { device: entry.device });
           default: return entry.device;
         }
       }
@@ -3091,6 +3190,9 @@
         document.getElementById('row-interval-minutes').style.display = e.target.checked ? '' : 'none';
       });
 
+      document.getElementById('cfg-alarm-watch').addEventListener('change', function (e) {
+        applyAlarmWatchRows(e.target.checked);
+      });
       document.getElementById('cfg-high-contrast').addEventListener('change', function (e) {
         applyHighContrast(e.target.checked);
       });

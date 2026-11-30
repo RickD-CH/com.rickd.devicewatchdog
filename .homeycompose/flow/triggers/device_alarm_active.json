@@ -1,0 +1,52 @@
+{
+  "id": "device_alarm_active",
+  "title": {
+    "en": "A device has an active alarm",
+    "de": "Ein Gerät hat einen aktiven Alarm",
+    "sv": "En enhet har ett aktivt larm",
+    "nl": "Een apparaat heeft een actief alarm",
+    "no": "En enhet har en aktiv alarm"
+  },
+  "titleFormatted": {
+    "en": "[[target_device]] has an active alarm",
+    "de": "[[target_device]] hat einen aktiven Alarm",
+    "sv": "[[target_device]] har ett aktivt larm",
+    "nl": "[[target_device]] heeft een actief alarm",
+    "no": "[[target_device]] har en aktiv alarm"
+  },
+  "hint": {
+    "en": "Fires when a scan newly finds one of the selected device's watched alarms on (\"Watch alarms\" must be switched on in the settings and the alarm ticked under the device's Details). For any device instead of one specific one, use \"Devices with an active alarm are newly found\".",
+    "de": "Wird ausgelöst, wenn ein Scan neu einen der überwachten Alarme des gewählten Geräts aktiv findet („Alarme von Geräten überwachen“ muss in den Einstellungen eingeschaltet und der Alarm in den Gerätedetails angehakt sein). Für beliebige statt eines bestimmten Geräts „Es werden neu Geräte mit aktivem Alarm gefunden“ verwenden.",
+    "sv": "Utlöses när en skanning nyss hittar ett av den valda enhetens bevakade larm aktivt (\"Bevaka larm från enheter\" måste vara påslaget i inställningarna och larmet markerat under enhetens detaljer). För valfri enhet i stället för en specifik, använd \"Enheter med aktivt larm har nyss hittats\".",
+    "nl": "Wordt geactiveerd wanneer een scan net een van de bewaakte alarmen van het gekozen apparaat actief vindt (\"Alarmen van apparaten bewaken\" moet in de instellingen zijn ingeschakeld en het alarm bij de apparaatdetails zijn aangevinkt). Voor een willekeurig apparaat in plaats van een specifiek apparaat gebruik je \"Er zijn zojuist apparaten met een actief alarm gevonden\".",
+    "no": "Utløses når en skanning nettopp finner en av den valgte enhetens overvåkede alarmer aktiv (\"Overvåk alarmer fra enheter\" må være slått på i innstillingene og alarmen krysset av under enhetens detaljer). For en vilkårlig enhet i stedet for én bestemt, bruk \"Det er nettopp funnet enheter med aktiv alarm\"."
+  },
+  "args": [
+    {
+      "name": "target_device",
+      "type": "autocomplete",
+      "title": { "en": "Device", "de": "Gerät", "sv": "Enhet", "nl": "Apparaat", "no": "Enhet" },
+      "placeholder": { "en": "Choose a device", "de": "Gerät wählen", "sv": "Välj en enhet", "nl": "Kies een apparaat", "no": "Velg en enhet" }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "device",
+      "type": "string",
+      "title": { "en": "Device", "de": "Gerät", "sv": "Enhet", "nl": "Apparaat", "no": "Enhet" },
+      "example": { "en": "Basement sensor", "de": "Keller Sensor", "sv": "Källarsensor", "nl": "Kelder sensor", "no": "Kjellersensor" }
+    },
+    {
+      "name": "zone",
+      "type": "string",
+      "title": { "en": "Zone", "de": "Zone", "sv": "Zon", "nl": "Zone", "no": "Sone" },
+      "example": { "en": "Basement", "de": "Keller", "sv": "Källare", "nl": "Kelder", "no": "Kjeller" }
+    },
+    {
+      "name": "alarms",
+      "type": "string",
+      "title": { "en": "Active alarms", "de": "Aktive Alarme", "sv": "Aktiva larm", "nl": "Actieve alarmen", "no": "Aktive alarmer" },
+      "example": { "en": "Water alarm", "de": "Wasseralarm", "sv": "Vattenlarm", "nl": "Wateralarm", "no": "Vannalarm" }
+    }
+  ]
+}

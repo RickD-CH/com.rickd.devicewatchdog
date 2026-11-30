@@ -24,6 +24,7 @@ describe('sanitizeRule', () => {
     excludeAll: true,
     excludeFromUnavailable: true,
     excludeFromNotReporting: true,
+    alarmCapabilities: ['alarm_water'],
     unavailableDelaySeconds: 30,
     lowBatteryDelaySeconds: 45,
     includeLastSeenForReporting: true,
@@ -40,7 +41,7 @@ describe('sanitizeRule', () => {
   test('every known field survives the round-trip unchanged', () => {
     const sanitized = rulesLib.sanitizeRule(fullRule);
     for (const [key, value] of Object.entries(fullRule)) {
-      assert.equal(sanitized[key], value, `field "${key}" did not survive sanitizeRule`);
+      assert.deepEqual(sanitized[key], value, `field "${key}" did not survive sanitizeRule`);
     }
   });
 
@@ -281,5 +282,20 @@ describe('trimmedOrNull', () => {
     assert.equal(rulesLib.trimmedOrNull(''), null);
     assert.equal(rulesLib.trimmedOrNull('   '), null);
     assert.equal(rulesLib.trimmedOrNull(null), null);
+  });
+});
+
+describe('alarmCapabilityList ("Watch alarms")', () => {
+  test('keeps alarm_* ids, drops alarm_battery, junk and duplicates', () => {
+    assert.deepEqual(
+      rulesLib.alarmCapabilityList(['alarm_water', 'alarm_battery', 'measure_temperature', 'alarm_water', 42, 'alarm_tamper.2']),
+      ['alarm_water', 'alarm_tamper.2'],
+    );
+  });
+
+  test('anything but an array becomes an empty list (feature off)', () => {
+    assert.deepEqual(rulesLib.alarmCapabilityList(undefined), []);
+    assert.deepEqual(rulesLib.alarmCapabilityList('alarm_water'), []);
+    assert.deepEqual(rulesLib.sanitizeRule({ matchType: 'id', matchValue: 'd' }).alarmCapabilities, []);
   });
 });

@@ -1,0 +1,18 @@
+{
+  "type": "number",
+  "title": { "en": "Devices with active alarm", "de": "Geräte mit aktivem Alarm", "sv": "Enheter med aktivt larm", "nl": "Apparaten met actief alarm", "no": "Enheter med aktiv alarm" },
+  "desc": {
+    "en": "How many devices had one of their watched alarms active in the last scan (\"Watch alarms\" is opt-in per device).",
+    "de": "Wie viele Geräte im letzten Scan einen ihrer überwachten Alarme aktiv hatten („Alarme überwachen“ wird pro Gerät aktiviert).",
+    "sv": "Hur många enheter som hade ett av sina bevakade larm aktivt vid senaste skanningen (\"Bevaka larm\" aktiveras per enhet).",
+    "nl": "Hoeveel apparaten bij de laatste scan een van hun bewaakte alarmen actief hadden (\"Alarmen bewaken\" wordt per apparaat ingeschakeld).",
+    "no": "Hvor mange enheter som hadde en av sine overvåkede alarmer aktiv ved siste skanning (\"Overvåk alarmer\" slås på per enhet)."
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "units": { "en": "", "de": "", "sv": "", "nl": "", "no": "" },
+  "decimals": 0,
+  "min": 0,
+  "icon": "/assets/capabilities/devices_alarm_count.svg"
+}

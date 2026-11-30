@@ -820,7 +820,9 @@ describe('isRulePaused', () => {
       const run = (pausedUntil, timeZone) => scanner.runScan({
         devices,
         zones: {},
-        rules: [{ id: 'r', matchType: 'id', matchValue: 'dev', pausedUntil }],
+        rules: [{
+          id: 'r', matchType: 'id', matchValue: 'dev', pausedUntil,
+        }],
         config: { notReportingThresholdHours: 24, batteryThresholdPercent: 30 },
         timeZone,
       });
@@ -963,7 +965,9 @@ describe('runScan', () => {
 
     test('a device that is excluded outright keeps its "excludeAll" reason', () => {
       const devices = { a: device({ id: 'a' }) };
-      const rules = [{ id: 'r1', matchType: 'id', matchValue: 'a', excludeAll: true }];
+      const rules = [{
+        id: 'r1', matchType: 'id', matchValue: 'a', excludeAll: true,
+      }];
 
       const result = scanner.runScan({
         devices, zones, rules, config, globalPause: true,
@@ -1002,5 +1006,66 @@ describe('runScan', () => {
 
     assert.equal(result.all.length, 1);
     assert.equal(result.excluded.length, 0);
+  });
+});
+
+describe('runScan: "Watch alarms"', () => {
+  const config = { notReportingThresholdHours: 24, batteryThresholdPercent: 30, alarmWatchEnabled: true };
+  const now = () => new Date().toISOString();
+  const leak = (value, extra = {}) => device({
+    id: 'leak',
+    name: 'Basement',
+    capabilitiesObj: {
+      alarm_water: { value, lastUpdated: now(), title: 'Water alarm' },
+      alarm_tamper: { value: true, lastUpdated: now(), title: 'Tamper alarm' },
+      ...extra,
+    },
+  });
+  const rule = (caps) => [{ matchType: 'id', matchValue: 'leak', alarmCapabilities: caps }];
+
+  test('a ticked alarm that is on flags the device, with its title', () => {
+    const result = scanner.runScan({
+      devices: { leak: leak(true) }, zones: {}, rules: rule(['alarm_water']), config,
+    });
+    assert.deepEqual(result.alarm.map((d) => d.id), ['leak']);
+    assert.deepEqual(result.all[0].alarms, [{ id: 'alarm_water', title: 'Water alarm' }]);
+  });
+
+  test('an alarm that is on but not ticked is ignored (opt-in)', () => {
+    const result = scanner.runScan({
+      devices: { leak: leak(false) }, zones: {}, rules: rule(['alarm_water']), config,
+    });
+    assert.deepEqual(result.alarm, []);
+    assert.equal(result.all[0].alarms, undefined, 'no alarms field on a quiet entry');
+  });
+
+  test('without a rule nothing is watched', () => {
+    const result = scanner.runScan({
+      devices: { leak: leak(true) }, zones: {}, rules: [], config,
+    });
+    assert.deepEqual(result.alarm, []);
+  });
+
+  test('a paused device is not checked', () => {
+    const result = scanner.runScan({
+      devices: { leak: leak(true) },
+      zones: {},
+      rules: [{ ...rule(['alarm_water'])[0], pausedUntil: '2999-01-01' }],
+      config,
+    });
+    assert.deepEqual(result.alarm, []);
+  });
+
+  test('with the master switch off nothing is checked, ticked or not', () => {
+    const result = scanner.runScan({
+      devices: { leak: leak(true) }, zones: {}, rules: rule(['alarm_water']), config: { ...config, alarmWatchEnabled: false },
+    });
+    assert.deepEqual(result.alarm, []);
+  });
+
+  test('alarmTitle falls back to the capability id', () => {
+    assert.equal(scanner.alarmTitle({ title: { en: 'Smoke' } }, 'alarm_smoke'), 'Smoke');
+    assert.equal(scanner.alarmTitle({}, 'alarm_smoke'), 'alarm_smoke');
+    assert.equal(scanner.alarmTitle(undefined, 'alarm_smoke'), 'alarm_smoke');
   });
 });

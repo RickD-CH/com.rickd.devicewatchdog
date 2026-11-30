@@ -1,0 +1,44 @@
+{
+  "id": "device_has_active_alarm",
+  "title": {
+    "en": "!{{Device has|Device doesn't have}} an active alarm",
+    "de": "!{{Gerät hat einen aktiven Alarm|Gerät hat keinen aktiven Alarm}}",
+    "sv": "!{{Enheten har|Enheten har inte}} ett aktivt larm",
+    "nl": "!{{Apparaat heeft|Apparaat heeft geen}} actief alarm",
+    "no": "!{{Enheten har|Enheten har ikke}} en aktiv alarm"
+  },
+  "titleFormatted": {
+    "en": "[[device]] !{{has|doesn't have}} an active alarm",
+    "de": "[[device]] !{{hat einen aktiven Alarm|hat keinen aktiven Alarm}}",
+    "sv": "[[device]] !{{har|har inte}} ett aktivt larm",
+    "nl": "[[device]] !{{heeft|heeft geen}} actief alarm",
+    "no": "[[device]] !{{har|har ikke}} en aktiv alarm"
+  },
+  "hint": {
+    "en": "Checks whether one of the device's watched alarms (\"Watch alarms\" under its Details) was active in the last scan.",
+    "de": "Prüft, ob einer der überwachten Alarme des Geräts („Alarme überwachen“ in den Details) im letzten Scan aktiv war.",
+    "sv": "Kontrollerar om ett av enhetens bevakade larm (\"Bevaka larm\" under detaljer) var aktivt vid senaste skanningen.",
+    "nl": "Controleert of een van de bewaakte alarmen van het apparaat (\"Alarmen bewaken\" bij de details) bij de laatste scan actief was.",
+    "no": "Sjekker om en av enhetens overvåkede alarmer (\"Overvåk alarmer\" under detaljer) var aktiv ved siste skanning."
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device",
+        "de": "Gerät",
+        "sv": "Enhet",
+        "nl": "Apparaat",
+        "no": "Enhet"
+      },
+      "placeholder": {
+        "en": "Choose a device",
+        "de": "Gerät wählen",
+        "sv": "Välj en enhet",
+        "nl": "Kies een apparaat",
+        "no": "Velg en enhet"
+      }
+    }
+  ]
+}

@@ -108,6 +108,9 @@
       { key: 'lowBattery', icon: '🔋', labelKey: 'widget.lowBattery' },
       { key: 'notReporting', icon: '📡', labelKey: 'widget.notReporting' },
       { key: 'unavailable', icon: '🔌', labelKey: 'widget.unavailable' },
+      // "Watch alarms" is opt-in per device - its chip only appears while one is active
+      // (see render), so the usual three-chip layout stays as it was for everyone else.
+      { key: 'alarm', icon: '🚨', labelKey: 'widget.alarm', onlyWhenActive: true },
     ];
     var CATS_BY_KEY = {};
     CATS.forEach(function (cat) { CATS_BY_KEY[cat.key] = cat; });
@@ -148,6 +151,9 @@
       }
       if (catKey === 'notReporting' && entry.lastUpdated) {
         return Homey.__('widget.lastUpdated', { date: new Date(entry.lastUpdated).toLocaleString() });
+      }
+      if (catKey === 'alarm') {
+        return escapeHtml((entry.alarms || []).map(function (a) { return a.title; }).join(', '));
       }
       if (catKey === 'unavailable') {
         return entry.lastSeenAt
@@ -214,14 +220,18 @@
 
     function render(Homey, data) {
       var root = document.getElementById('root');
-      var counts = data.counts || { lowBattery: 0, notReporting: 0, unavailable: 0 };
+      var counts = data.counts || { lowBattery: 0, notReporting: 0, unavailable: 0, alarm: 0 };
       var lists = {
         lowBattery: data.lowBattery || [],
         notReporting: data.notReporting || [],
         unavailable: data.unavailable || [],
+        alarm: data.alarmDevices || [],
       };
+      if (expandedCat && CATS_BY_KEY[expandedCat].onlyWhenActive && !(counts[expandedCat] > 0)) expandedCat = null;
 
-      var chipsHtml = CATS.map(function (cat) {
+      var chipsHtml = CATS.filter(function (cat) {
+        return !cat.onlyWhenActive || (counts[cat.key] || 0) > 0;
+      }).map(function (cat) {
         var count = counts[cat.key] || 0;
         var classes = 'chip' + (count > 0 ? ' warn' : '') + (expandedCat === cat.key ? ' active' : '');
         return '' +
@@ -231,7 +241,7 @@
           '</div>';
       }).join('');
 
-      var allOk = !counts.lowBattery && !counts.notReporting && !counts.unavailable;
+      var allOk = !counts.lowBattery && !counts.notReporting && !counts.unavailable && !counts.alarm;
 
       // No filter tapped (the default on load) shows every affected device at once
       // (merged/deduplicated - see mergedListHtml), so a problem is visible immediately

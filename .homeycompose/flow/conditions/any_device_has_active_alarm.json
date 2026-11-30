@@ -1,0 +1,25 @@
+{
+  "id": "any_device_has_active_alarm",
+  "title": {
+    "en": "!{{Any device has|No device has}} an active alarm",
+    "de": "!{{Ein beliebiges Gerät hat einen aktiven Alarm|Kein Gerät hat einen aktiven Alarm}}",
+    "sv": "!{{Någon enhet har|Ingen enhet har}} ett aktivt larm",
+    "nl": "!{{Een apparaat heeft|Geen apparaat heeft}} een actief alarm",
+    "no": "!{{Noen enheter har|Ingen enheter har}} en aktiv alarm"
+  },
+  "titleFormatted": {
+    "en": "!{{Any device has|No device has}} an active alarm",
+    "de": "!{{Ein beliebiges Gerät hat einen aktiven Alarm|Kein Gerät hat einen aktiven Alarm}}",
+    "sv": "!{{Någon enhet har|Ingen enhet har}} ett aktivt larm",
+    "nl": "!{{Een apparaat heeft|Geen apparaat heeft}} een actief alarm",
+    "no": "!{{Noen enheter har|Ingen enheter har}} en aktiv alarm"
+  },
+  "hint": {
+    "en": "Checks the result of the last scan for any device with one of its watched alarms active, without picking one specific device.",
+    "de": "Prüft das Ergebnis des letzten Scans auf ein beliebiges Gerät mit einem aktiven überwachten Alarm, ohne ein bestimmtes Gerät auszuwählen.",
+    "sv": "Kontrollerar resultatet av senaste skanningen efter någon enhet med ett aktivt bevakat larm, utan att välja en specifik enhet.",
+    "nl": "Controleert in het resultaat van de laatste scan of een apparaat een actief bewaakt alarm heeft, zonder een specifiek apparaat te kiezen.",
+    "no": "Sjekker resultatet av siste skanning for enheter med en aktiv overvåket alarm, uten å velge en bestemt enhet."
+  },
+  "args": []
+}
