@@ -1,6 +1,6 @@
 {
   "id": "com.rickd.devicewatchdog",
-  "version": "1.9.61",
+  "version": "1.9.62",
   "compatibility": ">=12.4.0",
   "sdk": 3,
   "runtime": "nodejs",

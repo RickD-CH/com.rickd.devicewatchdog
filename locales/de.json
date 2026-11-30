@@ -148,6 +148,8 @@
     "includeBatteryForReportingHint": "Standardmäßig an: ein aktualisierter Batteriewert zählt wie jede andere Capability als Lebenszeichen. Deaktivieren, wenn bei diesem Gerät die Batterie unabhängig vom eigentlichen Messwert meldet - dann würde ein eingefrorener Temperatur-/Feuchtigkeitswert sonst durch die weiterhin nach eigenem Zeitplan meldende Batterie verdeckt.",
     "excludeFromUnavailable": "Nicht erreichbar ignorieren",
     "excludeFromUnavailableHint": "Betrifft nur Sammelmeldung, Zeitleiste, Verlauf, den Zähler im virtuellen Gerät und das Dashboard-Widget. Die Pro-Gerät-Flow-Karte und -Bedingung funktionieren weiterhin.",
+    "excludeFromNotReporting": "„Meldet sich nicht“ ignorieren",
+    "excludeFromNotReportingHint": "Für Geräte, die sich nur melden, wenn etwas nicht stimmt. Betrifft nur Sammelmeldung, Zeitleiste, Verlauf, den Zähler im virtuellen Gerät, die \"Irgendein Gerät\"-Bedingung und das Dashboard-Widget. Die Pro-Gerät-Flow-Karte und -Bedingung funktionieren weiterhin, mit dem Schwellwert unten.",
     "unavailableDelay": "Verzögerung bis \"nicht erreichbar\" zählt",
     "lowBatteryDelay": "Verzögerung bis Batteriewarnung zählt",
     "includeLastSeen": "\"Zuletzt gesehen\" bei \"meldet sich nicht\" mitzählen",

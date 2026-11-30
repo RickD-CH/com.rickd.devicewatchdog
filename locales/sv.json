@@ -148,6 +148,8 @@
     "includeBatteryForReportingHint": "På som standard: en uppdaterad batteriavläsning räknas som ett livstecken, precis som alla andra capabilities. Stäng av detta för en enhet vars batteri rapporterar oberoende av dess faktiska mätvärde, där en fastfrusen temperatur-/fuktavläsning annars skulle maskeras av att batteriet fortsätter checka in enligt sitt eget schema.",
     "excludeFromUnavailable": "Ignorera otillgänglig",
     "excludeFromUnavailableHint": "Påverkar bara sammanfattningstriggern, tidslinjen, loggen, den virtuella enhetens räknare och dashboard-widgeten. Flow-triggern och villkoret per enhet fungerar fortfarande.",
+    "excludeFromNotReporting": "Ignorera ”rapporterar inte”",
+    "excludeFromNotReportingHint": "För enheter som bara rapporterar när något är fel. Påverkar bara sammanfattningstriggern, tidslinjen, loggen, den virtuella enhetens räknare, \"någon enhet\"-villkoret och dashboard-widgeten. Flow-triggern och villkoret per enhet fungerar fortfarande, med tröskeln nedan.",
     "unavailableDelay": "Fördröjning innan \"otillgänglig\" räknas",
     "lowBatteryDelay": "Fördröjning innan lågt batteri räknas",
     "includeLastSeen": "Räkna \"senast sedd\" mot \"rapporterar inte\"",

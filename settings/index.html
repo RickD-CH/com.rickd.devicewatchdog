@@ -1180,7 +1180,7 @@
             id: genId(), matchType: 'id', matchValue: id, label: name,
             notReportingHours: null, batteryThreshold: null,
             excludeBattery: false, onlyCheckBattery: false, excludeAll: false,
-            excludeFromUnavailable: false, unavailableDelaySeconds: null, lowBatteryDelaySeconds: null,
+            excludeFromUnavailable: false, excludeFromNotReporting: false, unavailableDelaySeconds: null, lowBatteryDelaySeconds: null,
             includeLastSeenForReporting: null, pausedUntil: null, batteryTypeOverride: null,
             autoTestOnStale: false, autoTestTriggerOnHeal: false, includeBatteryForReporting: true,
             dismissedRecommendedHours: null,
@@ -1195,7 +1195,7 @@
         var rule = getDeviceRule(id);
         if (!rule) return;
         var isEmpty = !rule.excludeAll && rule.notReportingHours == null && rule.batteryThreshold == null
-          && !rule.excludeBattery && !rule.onlyCheckBattery && !rule.excludeFromUnavailable
+          && !rule.excludeBattery && !rule.onlyCheckBattery && !rule.excludeFromUnavailable && !rule.excludeFromNotReporting
           && rule.unavailableDelaySeconds == null && rule.lowBatteryDelaySeconds == null
           && rule.includeLastSeenForReporting == null
           && rule.pausedUntil == null && !rule.batteryTypeOverride
@@ -1586,6 +1586,7 @@
         var notReportingInner = '';
         if (d.stalenessCheckable !== false) {
           notReportingInner =
+            '<label class="f chk" title="' + escapeHtml(Homey.__('advanced.excludeFromNotReportingHint')) + '"><input type="checkbox" data-field="excludeFromNotReporting" data-id="' + id + '"' + (r.excludeFromNotReporting ? ' checked' : '') + ' /> ' + Homey.__('advanced.excludeFromNotReporting') + '</label>' +
             '<div class="f"><label>' + Homey.__('advanced.hoursUntilOffline') + '</label><div class="unit-field">' +
               '<input type="number" min="0" step="any" data-field="notReportingHours" data-id="' + id + '" value="' + hoursToDisplay(r.notReportingHours, state.hoursUnit[id] || 'h') + '" placeholder="' + pd + '" />' +
               '<select class="unit-select" data-unit-for="notReportingHours" data-id="' + id + '">' +
@@ -1763,7 +1764,10 @@
           statsTimestampListHtml(data);
 
         var currentHours = effectiveNotReportingHours(view).hours;
-        if (data.recommendedHours != null && data.recommendedHours !== currentHours) {
+        // No threshold suggestion for a device whose silence is ignored on purpose - same as
+        // the Recommendations tab, which skips these too.
+        var silenceIgnored = !!(view.rule && view.rule.excludeFromNotReporting);
+        if (!silenceIgnored && data.recommendedHours != null && data.recommendedHours !== currentHours) {
           // Same box style as the per-device "what to do" recommendation above (.sn-rec) -
           // this is the same kind of suggestion, just derived from observed activity instead
           // of the current problem category.
@@ -1932,7 +1936,7 @@
       function hasSpecialRules(view) {
         var r = view.rule;
         return !!(r && (r.notReportingHours != null || r.batteryThreshold != null
-          || r.excludeBattery || r.onlyCheckBattery || r.excludeFromUnavailable
+          || r.excludeBattery || r.onlyCheckBattery || r.excludeFromUnavailable || r.excludeFromNotReporting
           || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
           || r.includeLastSeenForReporting != null
           || r.batteryTypeOverride || r.autoTestOnStale || r.includeBatteryForReporting === false
@@ -1977,7 +1981,7 @@
       function matchesFilter(view) {
         switch (state.filterMode) {
           case 'unavailable': return view.unavailable;
-          case 'offline': return !!(view.scanEntry && view.scanEntry.status === 'NOK');
+          case 'offline': return !!(view.scanEntry && view.scanEntry.status === 'NOK') && !(view.rule && view.rule.excludeFromNotReporting);
           case 'lowBattery': return view.isLowBattery;
           // Deliberately excludeAll-only, not "!monitored" - a paused device is also
           // "!monitored" but has its own separate "paused" tile/filter below, so the two
@@ -2210,7 +2214,12 @@
 
         var grid = document.getElementById('stat-grid');
         var total = state.devices.length;
-        var offline = state.lastScan ? state.lastScan.notReporting.length : 0;
+        // "Ignore not reporting" devices are left out, same as the backend's counts - must
+        // mirror matchesFilter('offline').
+        var offline = state.lastScan ? state.lastScan.notReporting.filter(function (nid) {
+          var nr = getDeviceRule(nid);
+          return !(nr && nr.excludeFromNotReporting);
+        }).length : 0;
         var unavailableTotal = state.unavailableIds.length;
         var lowBatt = state.lastScan ? state.lastScan.lowBattery.length : 0;
         var unmonitoredTotal = state.rules.filter(function (r) { return r.matchType === 'id' && r.excludeAll; }).length;
@@ -2223,7 +2232,7 @@
         var specialRulesTotal = state.rules.filter(function (r) {
           return r.matchType === 'id' && !r.excludeAll
             && (r.notReportingHours != null || r.batteryThreshold != null || r.excludeBattery || r.onlyCheckBattery
-              || r.excludeFromUnavailable || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
+              || r.excludeFromUnavailable || r.excludeFromNotReporting || r.unavailableDelaySeconds != null || r.lowBatteryDelaySeconds != null
               || r.includeLastSeenForReporting != null
               || r.batteryTypeOverride || r.autoTestOnStale || r.includeBatteryForReporting === false
               || r.dismissedRecommendedHours != null
@@ -2349,6 +2358,7 @@
           sr.excludeBattery = !!r.excludeBattery;
           sr.onlyCheckBattery = !!r.onlyCheckBattery;
           sr.excludeFromUnavailable = !!r.excludeFromUnavailable;
+          sr.excludeFromNotReporting = !!r.excludeFromNotReporting;
           sr.unavailableDelaySeconds = r.unavailableDelaySeconds != null ? r.unavailableDelaySeconds : null;
           sr.lowBatteryDelaySeconds = r.lowBatteryDelaySeconds != null ? r.lowBatteryDelaySeconds : null;
           sr.includeLastSeenForReporting = r.includeLastSeenForReporting != null ? r.includeLastSeenForReporting : null;
@@ -2409,6 +2419,7 @@
               rule.excludeBattery = false;
               rule.onlyCheckBattery = false;
               rule.excludeFromUnavailable = false;
+              rule.excludeFromNotReporting = false;
               rule.unavailableDelaySeconds = null;
               rule.lowBatteryDelaySeconds = null;
               rule.includeLastSeenForReporting = null;
@@ -2628,6 +2639,9 @@
             } else if (field === 'excludeBattery' && r.excludeBattery && r.onlyCheckBattery) {
               r.onlyCheckBattery = false;
               needsRerender = true;
+            } else if (field === 'excludeFromNotReporting') {
+              // Shows/hides the threshold suggestion right away (see statsBlockHtml).
+              needsRerender = true;
             } else if (field === 'autoTestOnStale') {
               // The "still trigger Flow on heal" sub-option only renders while this is on -
               // reflect that immediately. Turning it off also drops a now-orphaned
@@ -2846,7 +2860,7 @@
           // A device that isn't currently monitored at all (toggle off / paused) or has
           // "not reporting" specifically skipped (battery-only) has no running check for
           // this threshold to even apply to - recommending one for it is meaningless.
-          if (rule && (rule.excludeAll || rule.onlyCheckBattery || isRulePaused(rule))) return;
+          if (rule && (rule.excludeAll || rule.onlyCheckBattery || rule.excludeFromNotReporting || isRulePaused(rule))) return;
           var current = (rule && rule.notReportingHours != null) ? rule.notReportingHours : state.config.notReportingThresholdHours;
           if (stats.recommendedHours === current) return;
           // Dismissed THIS specific value already - not a blanket mute, so if the

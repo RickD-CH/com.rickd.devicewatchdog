@@ -23,6 +23,7 @@ describe('sanitizeRule', () => {
     onlyCheckBattery: true,
     excludeAll: true,
     excludeFromUnavailable: true,
+    excludeFromNotReporting: true,
     unavailableDelaySeconds: 30,
     lowBatteryDelaySeconds: 45,
     includeLastSeenForReporting: true,
@@ -70,6 +71,7 @@ describe('sanitizeRule', () => {
     assert.equal(sanitized.onlyCheckBattery, false);
     assert.equal(sanitized.excludeAll, false);
     assert.equal(sanitized.excludeFromUnavailable, false);
+    assert.equal(sanitized.excludeFromNotReporting, false);
     assert.equal(sanitized.autoTestOnStale, false);
     assert.equal(sanitized.autoTestTriggerOnHeal, false);
   });

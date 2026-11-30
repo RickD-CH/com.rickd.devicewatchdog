@@ -148,6 +148,8 @@
     "includeBatteryForReportingHint": "På som standard: en oppdatert batterimåling teller som et livstegn, som alle andre capabilities. Slå dette av for en enhet der batteriet rapporterer uavhengig av den faktiske måleverdien, der en frosset temperatur-/fuktighetsmåling ellers ville blitt maskert av at batteriet fortsetter å sjekke inn etter sin egen timeplan.",
     "excludeFromUnavailable": "Ignorer utilgjengelig",
     "excludeFromUnavailableHint": "Påvirker bare sammendragstriggeren, tidslinjen, loggen, den virtuelle enhetens teller og dashboard-widgeten. Flow-triggeren og betingelsen per enhet fungerer fortsatt.",
+    "excludeFromNotReporting": "Ignorer «rapporterer ikke»",
+    "excludeFromNotReportingHint": "For enheter som bare melder fra når noe er galt. Påvirker bare sammendragstriggeren, tidslinjen, loggen, den virtuelle enhetens teller, \"en enhet\"-betingelsen og dashboard-widgeten. Flow-triggeren og betingelsen per enhet fungerer fortsatt, med terskelen nedenfor.",
     "unavailableDelay": "Forsinkelse før \"utilgjengelig\" teller",
     "lowBatteryDelay": "Forsinkelse før lavt batteri teller",
     "includeLastSeen": "Tell \"sist sett\" mot \"rapporterer ikke\"",

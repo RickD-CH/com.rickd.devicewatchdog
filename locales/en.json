@@ -148,6 +148,8 @@
     "includeBatteryForReportingHint": "On by default: an updated battery reading counts as a sign of life, like any other capability. Disable this for a device whose battery reports independently of its actual measured value, where a frozen temperature/humidity reading would otherwise be masked by the battery still checking in on its own schedule.",
     "excludeFromUnavailable": "Ignore unavailable",
     "excludeFromUnavailableHint": "Only affects the summary trigger, timeline, log, the virtual device's counter, and the dashboard widget. The per-device Flow trigger and condition still work.",
+    "excludeFromNotReporting": "Ignore \"not reporting\"",
+    "excludeFromNotReportingHint": "For devices that only report when something is wrong. Only affects the summary trigger, timeline, log, the virtual device's counter, the \"any device\" condition, and the dashboard widget. The per-device Flow trigger and condition still work, using the threshold below.",
     "unavailableDelay": "Delay before \"unavailable\" counts",
     "lowBatteryDelay": "Delay before low battery counts",
     "includeLastSeen": "Count \"last seen\" toward \"not reporting\"",

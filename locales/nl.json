@@ -148,6 +148,8 @@
     "includeBatteryForReportingHint": "Standaard aan: een bijgewerkte batterijmeting telt als teken van leven, net als elke andere capability. Zet dit uit voor een apparaat waarvan de batterij los van de eigenlijke meetwaarde rapporteert, waar een bevroren temperatuur-/vochtmeting anders zou worden gemaskeerd doordat de batterij op zijn eigen schema blijft inchecken.",
     "excludeFromUnavailable": "Negeer niet beschikbaar",
     "excludeFromUnavailableHint": "Heeft alleen invloed op de samenvattingstrigger, de tijdlijn, het logboek, de teller van het virtuele apparaat en de dashboardwidget. De Flow-trigger en -voorwaarde per apparaat werken nog steeds.",
+    "excludeFromNotReporting": "„Rapporteert niet“ negeren",
+    "excludeFromNotReportingHint": "Voor apparaten die alleen iets melden als er iets mis is. Heeft alleen invloed op de samenvattingstrigger, de tijdlijn, het logboek, de teller van het virtuele apparaat, de \"een apparaat\"-voorwaarde en de dashboardwidget. De Flow-trigger en -voorwaarde per apparaat werken nog steeds, met de drempel hieronder.",
     "unavailableDelay": "Vertraging voordat \"niet beschikbaar\" meetelt",
     "lowBatteryDelay": "Vertraging voordat lage batterij meetelt",
     "includeLastSeen": "\"Laatst gezien\" meetellen voor \"rapporteert niet\"",

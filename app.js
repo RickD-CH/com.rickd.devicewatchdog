@@ -459,7 +459,7 @@ class DeviceWatchdogApp extends Homey.App {
       .registerRunListener(async () => this._countUnavailable() > 0);
 
     this.homey.flow.getConditionCard('any_device_is_not_reporting')
-      .registerRunListener(async () => (this.lastScan?.notReporting || []).length > 0);
+      .registerRunListener(async () => this._countedNotReportingIds().length > 0);
 
     this.homey.flow.getConditionCard('any_device_has_low_battery')
       .registerRunListener(async () => (this.lastScan?.lowBattery || []).length > 0);
@@ -839,6 +839,24 @@ class DeviceWatchdogApp extends Homey.App {
       || this.isGloballyPaused();
   }
 
+  // Counterpart to _isExcludedFromUnavailable for the "Ignore not reporting" toggle: for
+  // devices that only report when something is wrong (event-only), so staying quiet is
+  // normal. Same semantics as "Ignore unavailable" - the device stays in lastScan.notReporting,
+  // so its own per-device Flow trigger and condition keep working; only the passive/aggregate
+  // outputs (summary triggers, timeline, log, the virtual device's count/alarm, the
+  // "any device" condition and the widget) leave it out. excludeAll/paused devices never
+  // reach the not-reporting list in the first place (the scanner skips them).
+  _isExcludedFromNotReporting(deviceId) {
+    const { rule } = scanner.findRuleIndexed({ id: deviceId }, this._ruleIndex);
+    return !!rule?.excludeFromNotReporting;
+  }
+
+  // lastScan.notReporting minus the devices with "Ignore not reporting" set - the list every
+  // aggregate output counts from.
+  _countedNotReportingIds() {
+    return (this.lastScan?.notReporting || []).filter((id) => !this._isExcludedFromNotReporting(id));
+  }
+
   // Pushes counts to the virtual "Watchdog status" device (drivers/watchdog), if the
   // user has paired one - so they show up in Homey Insights/dashboards and are usable
   // in Flows without our own cards. A no-op (not an error) if none has been added yet.
@@ -880,7 +898,7 @@ class DeviceWatchdogApp extends Homey.App {
       problems.set(id, problems.has(id) ? Math.min(problems.get(id), since) : since);
     };
     if (this.config.alarmIncludesNotReporting !== false) {
-      (this.lastScan?.notReporting || []).forEach((id) => add(id, 'notReporting'));
+      this._countedNotReportingIds().forEach((id) => add(id, 'notReporting'));
     }
     if (this.config.alarmIncludesUnavailable !== false) {
       for (const id of this._confirmedUnavailable) {
@@ -1383,7 +1401,12 @@ class DeviceWatchdogApp extends Homey.App {
       // (confirmed live: forum + live report, Aug 2026). getUnavailableStatus() itself was
       // never affected by this - it always filters _isExcludedFromUnavailable fresh - only
       // this pushed capability value on the virtual device could go stale.
-      await this._updateWatchdogDevice({ unavailableCount: this._countUnavailable() });
+      // Same for "Ignore not reporting": the pushed not-reporting count/alarm is filtered
+      // from the last scan's list, so it follows the toggle right away without a rescan.
+      await this._updateWatchdogDevice({
+        unavailableCount: this._countUnavailable(),
+        notReportingCount: this._countedNotReportingIds().length,
+      });
     }
 
     this._scheduleInterval({ runImmediately: false });
@@ -1734,7 +1757,7 @@ class DeviceWatchdogApp extends Homey.App {
       })
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    const notReportingIds = this.lastScan?.notReporting || [];
+    const notReportingIds = this._countedNotReportingIds();
     const lowBatteryIds = this.lastScan?.lowBattery || [];
     const unavailableIds = Array.from(this._confirmedUnavailable)
       .filter((id) => !this._isExcludedFromUnavailable(id));
@@ -1897,7 +1920,7 @@ class DeviceWatchdogApp extends Homey.App {
     // same as unavailableCount is only ever updated via _confirmUnavailable /
     // _handleDeviceUpdate rather than from the raw per-scan count.
     await this._updateWatchdogDevice({
-      notReportingCount: result.notReporting.length,
+      notReportingCount: this._countedNotReportingIds().length,
     });
 
     await this._fireEdgeTriggers(result);
@@ -2017,18 +2040,21 @@ class DeviceWatchdogApp extends Homey.App {
     const recoveredLowBattery = [...prevLowBatteryConfirmed]
       .filter((id) => scannedIds.has(id) && !nowLowBattery.has(id))
       .map((id) => allById.get(id)).filter(Boolean);
-    for (const device of recoveredNotReporting) {
+    // "Ignore not reporting" devices leave the log/summary/timeline out entirely, in both
+    // directions (see _isExcludedFromNotReporting) - per-device trigger stays below.
+    const countedRecoveredNotReporting = recoveredNotReporting.filter((d) => !this._isExcludedFromNotReporting(d.id));
+    for (const device of countedRecoveredNotReporting) {
       this._recordEvent('notReportingRecovered', { device: device.name, zone: device.zone });
     }
     for (const device of recoveredLowBattery) {
       this._recordEvent('lowBatteryRecovered', { device: device.name, zone: device.zone });
     }
 
-    if (recoveredNotReporting.length) {
-      const devicesList = formatNameList(recoveredNotReporting.map((d) => d.name), this.homey);
+    if (countedRecoveredNotReporting.length) {
+      const devicesList = formatNameList(countedRecoveredNotReporting.map((d) => d.name), this.homey);
 
       await this._triggerReportingAgainSummary
-        ?.trigger({ count: recoveredNotReporting.length, devices: devicesList })
+        ?.trigger({ count: countedRecoveredNotReporting.length, devices: devicesList })
         .catch((err) => this.error('Trigger devices_reporting_again_summary fehlgeschlagen:', err));
 
       this._notifyTimeline(this.homey.__('backend.timelineReportingAgain', { count: recoveredNotReporting.length, devices: devicesList }), 'notReporting');
@@ -2085,7 +2111,7 @@ class DeviceWatchdogApp extends Homey.App {
         }, { deviceId: device.id })
         .catch((err) => this.error('Trigger device_not_reporting fehlgeschlagen:', err));
 
-      this._recordEvent('notReporting', { device: device.name, zone: device.zone, detail: device.lastUpdated });
+      if (!this._isExcludedFromNotReporting(device.id)) this._recordEvent('notReporting', { device: device.name, zone: device.zone, detail: device.lastUpdated });
     }
 
     for (const device of newlyLowBatteryConfirmed) {
@@ -2100,14 +2126,15 @@ class DeviceWatchdogApp extends Homey.App {
       this._recordEvent('lowBattery', { device: device.name, zone: device.zone, detail: device.battery });
     }
 
-    if (newlyNotReporting.length) {
-      const devicesList = formatNameList(newlyNotReporting.map((d) => d.name), this.homey);
+    const countedNewlyNotReporting = newlyNotReporting.filter((d) => !this._isExcludedFromNotReporting(d.id));
+    if (countedNewlyNotReporting.length) {
+      const devicesList = formatNameList(countedNewlyNotReporting.map((d) => d.name), this.homey);
 
       await this._triggerNotReportingSummary
-        ?.trigger({ count: newlyNotReporting.length, devices: devicesList })
+        ?.trigger({ count: countedNewlyNotReporting.length, devices: devicesList })
         .catch((err) => this.error('Trigger devices_not_reporting_summary fehlgeschlagen:', err));
 
-      this._notifyTimeline(this.homey.__('backend.timelineNotReporting', { count: newlyNotReporting.length, devices: devicesList }), 'notReporting');
+      this._notifyTimeline(this.homey.__('backend.timelineNotReporting', { count: countedNewlyNotReporting.length, devices: devicesList }), 'notReporting');
     }
 
     if (newlyLowBatteryConfirmed.length) {

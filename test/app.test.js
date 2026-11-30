@@ -1181,3 +1181,81 @@ describe('flagged state across a pause (_fireEdgeTriggers)', () => {
     assert.deepEqual(calls.watchdogDevice.pop(), { lowBatteryCount: 1 });
   });
 });
+
+describe('"Ignore not reporting" (excludeFromNotReporting)', () => {
+  const entry = (id, name) => ({
+    id, name, zone: null, lastUpdated: '2026-01-01 10:00', battery: null, status: 'NOK',
+  });
+  const scan = ({ all = [], notReporting = [] }) => ({
+    all, notReporting, lowBattery: [], excluded: [], generatedAt: new Date().toISOString(),
+  });
+
+  function appWithIgnored() {
+    const ctx = makeApp();
+    ctx.app.rules = [{
+      id: 'r1', matchType: 'id', matchValue: 'quiet', excludeFromNotReporting: true,
+    }];
+    ctx.app._ruleIndex = scanner.buildRuleIndex(ctx.app.rules);
+    ctx.app._notifyTimeline = (text, category) => ctx.timeline.push(`${category}: ${text}`);
+    ctx.perDevice = [];
+    ctx.summaries = [];
+    ctx.app._triggerNotReporting = {
+      trigger: async (tokens, state) => {
+        ctx.perDevice.push(state.deviceId);
+      },
+    };
+    ctx.app._triggerNotReportingSummary = {
+      trigger: async (tokens) => {
+        ctx.summaries.push(tokens);
+      },
+    };
+    ctx.app._triggerReportingAgainSummary = {
+      trigger: async (tokens) => {
+        ctx.summaries.push(tokens);
+      },
+    };
+    return ctx;
+  }
+
+  test('an ignored device still fires its own per-device trigger, but not the log, summary or timeline', async () => {
+    const {
+      app, timeline, calls, perDevice, summaries,
+    } = appWithIgnored();
+    const quiet = entry('quiet', 'PSU');
+    const loud = entry('loud', 'Sensor');
+
+    await app._fireEdgeTriggers(scan({ all: [quiet, loud], notReporting: [quiet, loud] }));
+
+    assert.deepEqual(perDevice, ['quiet', 'loud']);
+    assert.deepEqual(calls.events, [['notReporting', 'Sensor']]);
+    assert.equal(summaries.length, 1);
+    assert.equal(summaries[0].count, 1);
+    assert.equal(timeline.length, 1);
+    assert.ok(!timeline[0].includes('PSU'));
+    assert.deepEqual(app.flagState.notReporting, ['quiet', 'loud'], 'the flag itself is still tracked');
+  });
+
+  test('an ignored device recovering is not logged or announced either', async () => {
+    const {
+      app, timeline, calls, summaries,
+    } = appWithIgnored();
+    app.flagState = { notReporting: ['quiet'], lowBattery: [], lowBatteryConfirmed: [] };
+
+    await app._fireEdgeTriggers(scan({ all: [{ ...entry('quiet', 'PSU'), status: 'OK' }] }));
+
+    assert.deepEqual(calls.events, []);
+    assert.deepEqual(summaries, []);
+    assert.deepEqual(timeline, []);
+    assert.deepEqual(app.flagState.notReporting, []);
+  });
+
+  test('aggregate counts leave an ignored device out, while the raw scan list keeps it', () => {
+    const { app } = appWithIgnored();
+    app.lastScan = { notReporting: ['quiet', 'loud'], lowBattery: [], all: [] };
+
+    assert.deepEqual(app._countedNotReportingIds(), ['loud']);
+    assert.deepEqual([...app._problemDevices().keys()], ['loud']);
+    assert.equal(app._isExcludedFromNotReporting('quiet'), true);
+    assert.equal(app._isExcludedFromNotReporting('loud'), false);
+  });
+});
