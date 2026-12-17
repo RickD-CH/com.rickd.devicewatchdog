@@ -1391,3 +1391,114 @@ describe('"Watch alarms" (alarmCapabilities)', () => {
     assert.ok(!app._problemDevices().has('leak'));
   });
 });
+
+describe('memory: warnings and needless loading', () => {
+  function appWithApi() {
+    const ctx = makeApp();
+    const loads = { devices: 0, zones: 0, apps: 0 };
+    const devices = {
+      d1: {
+        id: 'd1', name: 'Door', zone: 'z1', ownerUri: 'homey:app:a.one', capabilities: ['measure_battery'], energyObj: { batteries: ['AA', 'AA'] }, lastSeenAt: 'seen',
+      },
+      d2: {
+        id: 'd2', name: 'Lamp', zone: 'gone', ownerUri: 'homey:manager:vdevice', capabilities: [],
+      },
+    };
+    const apps = { 'a.one': { id: 'a.one', name: 'One' } };
+    ctx.app.api = {
+      devices: {
+        getDevices: async () => {
+          loads.devices += 1; return devices;
+        },
+      },
+      zones: {
+        getZones: async () => {
+          loads.zones += 1; return { z1: { id: 'z1', name: 'Hall', parent: null } };
+        },
+      },
+      apps: {
+        getApps: async () => {
+          loads.apps += 1; return apps;
+        },
+      },
+    };
+    ctx.app._zoneMap = { z1: 'Hall' };
+    ctx.app.lastScan = {
+      generatedAt: 'now',
+      all: [{ id: 'd1', battery: '5%', lastUpdated: 'then' }],
+      notReporting: ['d1', 'deleted'],
+      lowBattery: ['d1'],
+      alarm: [],
+    };
+    ctx.app._confirmedUnavailable.add('d1').add('d2');
+    return {
+      ...ctx, loads, devices, apps,
+    };
+  }
+
+  test('the widget summary keeps its content but loads neither zones nor apps', async () => {
+    const { app, loads } = appWithApi();
+    app.rules = [{
+      id: 'r1', matchType: 'id', matchValue: 'd1', batteryTypeOverride: '2x AA',
+    }];
+    app._ruleIndex = scanner.buildRuleIndex(app.rules);
+    const summary = await app.getWidgetSummary();
+    assert.deepEqual(summary.lowBattery, [{
+      id: 'd1', name: 'Door', zone: 'Hall', since: null, battery: '5%', batteryValue: null, batteryTypes: ['AA', 'AA'], batteryTypeOverride: '2x AA',
+    }]);
+    assert.deepEqual(summary.unavailable.map((d) => [d.name, d.zone, d.lastSeenAt]), [['Door', 'Hall', 'seen'], ['Lamp', null, null]]);
+    assert.deepEqual(summary.notReporting.map((d) => [d.name, d.zone]), [['deleted', null], ['Door', 'Hall']]);
+    assert.equal(loads.zones, 0);
+    assert.equal(loads.apps, 0);
+  });
+
+  test('app names are loaded once, and again after an hour or for a newly installed app', async () => {
+    const {
+      app, loads, devices, apps, advance,
+    } = appWithApi();
+    const ownerOf = (list, id) => list.find((d) => d.id === id).ownerAppName;
+    assert.equal(ownerOf(await app.getRawDevices(), 'd1'), 'One');
+    assert.equal(ownerOf(await app.getRawDevices(), 'd1'), 'One');
+    assert.equal(loads.apps, 1);
+
+    apps['a.two'] = { id: 'a.two', name: 'Two' };
+    devices.d3 = {
+      id: 'd3', name: 'New', zone: 'z1', ownerUri: 'homey:app:a.two', capabilities: [],
+    };
+    assert.equal(ownerOf(await app.getRawDevices(), 'd3'), 'Two');
+    assert.equal(loads.apps, 2);
+
+    advance(HOUR + 1);
+    await app.getRawDevices();
+    assert.equal(loads.apps, 3);
+  });
+
+  test('a memory warning is logged with the last activity and kept for the next start', () => {
+    const { app, advance } = makeApp();
+    const stored = {};
+    const lines = [];
+    let warn;
+    app.log = (line) => lines.push(line);
+    app.homey.on = (event, fn) => {
+      if (event === 'memwarn') warn = fn;
+    };
+    app.homey.settings = {
+      get: (key) => stored[key],
+      set: (key, value) => {
+        stored[key] = value;
+      },
+    };
+    app._watchMemory();
+    assert.deepEqual(lines, []);
+
+    app._noteActivity('Widget');
+    app._noteActivity('Widget');
+    advance(5 * SECOND);
+    warn({ count: 1, limit: 5 });
+    assert.match(lines[0], /Warnung 1\/5, Heap \d+\/\d+ MB, extern \d+ MB, .*Widget 2x \(zuletzt vor 5 s\)/);
+
+    app._watchMemory();
+    assert.match(lines[1], /Letzte Speicherwarnung vor diesem Start: .*Warnung 1\/5/);
+    assert.doesNotThrow(() => warn());
+  });
+});

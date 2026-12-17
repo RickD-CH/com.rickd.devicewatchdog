@@ -1,5 +1,6 @@
 'use strict';
 
+const v8 = require('v8');
 const Homey = require('homey');
 const { HomeyAPI } = require('homey-api');
 const { DEFAULT_CONFIG, DEFAULT_RULES } = require('./lib/defaults');
@@ -18,6 +19,10 @@ const SETTINGS_KEY_EVENT_LOG = 'eventLog';
 const SETTINGS_KEY_PROBLEM_SINCE = 'problemSince';
 const SETTINGS_KEY_BATTERY_DEFAULT_MIGRATED = 'includeBatteryForReportingDefaultMigrated';
 const SETTINGS_KEY_UPDATE_STATS = 'updateStats';
+const SETTINGS_KEY_LAST_MEMORY_WARNING = 'lastMemoryWarning';
+
+// How long the app-id -> app-name list is reused before it is loaded again (see _getAppNameMap).
+const APP_NAMES_TTL_MS = 60 * 60 * 1000;
 
 // Rolling per-device window of recent "it reported something" timestamps, used to derive a
 // suggested "not reporting" threshold (see lib/scanner.js#computeUpdateStats) instead of the
@@ -157,6 +162,7 @@ class DeviceWatchdogApp extends Homey.App {
 
   async onInit() {
     this.log('Device Watchdog initialized');
+    this._watchMemory();
 
     this.config = { ...DEFAULT_CONFIG, ...(this.homey.settings.get(SETTINGS_KEY_CONFIG) || {}) };
     this._setRules((this.homey.settings.get(SETTINGS_KEY_RULES) || DEFAULT_RULES).map(migrateRuleToHours));
@@ -279,6 +285,45 @@ class DeviceWatchdogApp extends Homey.App {
     this.homey.setInterval(() => {
       this._checkRealtimeConnection().catch((err) => this.error('Realtime-Healthcheck fehlgeschlagen:', err));
     }, REALTIME_HEALTHCHECK_MS);
+  }
+
+  // Homey warns an app that uses too much memory and stops it when that goes on. A diagnostic
+  // report then only says "Memory Warning Limit Reached", without a time or a cause - so every
+  // warning is logged with what the app did last, and kept in the settings so that it can still
+  // be read after Homey restarted the app.
+  _watchMemory() {
+    this._startedAt = Date.now();
+    this._activity = {};
+
+    const previous = this.homey.settings.get(SETTINGS_KEY_LAST_MEMORY_WARNING);
+    if (previous) this.log(`Letzte Speicherwarnung vor diesem Start: ${previous}`);
+
+    this.homey.on('memwarn', (data) => {
+      const { count, limit } = data || {};
+      const text = `${new Date().toISOString()} Warnung ${count ?? '?'}/${limit ?? '?'}, ${this._memoryText()}, `
+        + `App läuft seit ${formatDuration(Date.now() - this._startedAt)}, ${this._activityText()}`;
+      this.log(`Speicherwarnung von Homey: ${text}`);
+      this.homey.settings.set(SETTINGS_KEY_LAST_MEMORY_WARNING, text);
+    });
+  }
+
+  // process.memoryUsage() is not available to apps on a Homey (it throws), v8's own numbers are.
+  _memoryText() {
+    const mb = (bytes) => Math.round(bytes / 1048576);
+    const heap = v8.getHeapStatistics();
+    return `Heap ${mb(heap.used_heap_size)}/${mb(heap.total_heap_size)} MB, extern ${mb(heap.external_memory)} MB`;
+  }
+
+  _noteActivity(kind) {
+    if (!this._activity) this._activity = {};
+    const entry = this._activity[kind] || { count: 0, lastAt: null };
+    this._activity[kind] = { count: entry.count + 1, lastAt: Date.now() };
+  }
+
+  _activityText() {
+    const parts = Object.entries(this._activity || {})
+      .map(([kind, { count, lastAt }]) => `${kind} ${count}x (zuletzt vor ${Math.round((Date.now() - lastAt) / 1000)} s)`);
+    return parts.length ? parts.join(', ') : 'noch keine Aktivität';
   }
 
   // The virtual Watchdog device itself is just another device as far as HomeyAPI is
@@ -1546,6 +1591,7 @@ class DeviceWatchdogApp extends Homey.App {
   }
 
   async getRawDevices() {
+    this._noteActivity('Geräteliste');
     await this._ensureApi();
 
     const devices = await this.api.devices.getDevices();
@@ -1557,7 +1603,7 @@ class DeviceWatchdogApp extends Homey.App {
     // Resolve real app display names (e.g. "Z-Wave") for the "Verwaltet von" info line,
     // instead of showing the raw app id. Best-effort: if this fails (e.g. missing scope),
     // devices simply fall back to their raw ownerUri app id further down the chain.
-    const appNameMap = await this._getAppNameMap();
+    const appNameMap = await this._getAppNameMap(devices);
 
     // Current problem state, for the per-device "what to do" recommendation
     // (scanner.deviceRecommendation). Category priority matches the Settings badge:
@@ -1626,10 +1672,10 @@ class DeviceWatchdogApp extends Homey.App {
           // set also has the identical value in energyObj.batteries, but not vice versa -
           // 41 of 66 battery devices on one real Homey had it ONLY in energyObj) - energy
           // is kept as a fallback in case some driver/API version reverses that.
-          batteryTypes: (device.energyObj && device.energyObj.batteries) || (device.energy && device.energy.batteries) || null,
+          batteryTypes: this._batteryTypes(device),
           // Free-text per-device override (see saveConfig) for devices where Homey has
           // nothing at all - takes precedence over batteryTypes on the frontend.
-          batteryTypeOverride: rule && rule.batteryTypeOverride ? rule.batteryTypeOverride : null,
+          batteryTypeOverride: this._batteryTypeOverride(device.id),
           ownerUri: device.ownerUri || null,
           ownerAppName: ownerAppId ? (appNameMap[ownerAppId] || null) : null,
           driverId: device.driverId || null,
@@ -1652,7 +1698,26 @@ class DeviceWatchdogApp extends Homey.App {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async _getAppNameMap() {
+  _batteryTypes(device) {
+    return (device.energyObj && device.energyObj.batteries) || (device.energy && device.energy.batteries) || null;
+  }
+
+  _batteryTypeOverride(deviceId) {
+    const { rule } = scanner.findRuleIndexed({ id: deviceId }, this._ruleIndex);
+    return (rule && rule.batteryTypeOverride) || null;
+  }
+
+  // The list is kept for a while: it is the full record of every installed app, and app names
+  // hardly ever change. A device of an app that is not in it yet (just installed) loads it again.
+  async _getAppNameMap(devices) {
+    const cached = this._appNames;
+    if (cached && Date.now() - cached.loadedAt < APP_NAMES_TTL_MS) {
+      const isKnown = (device) => {
+        const appId = /^homey:app:(.+)$/.exec(device.ownerUri || '')?.[1];
+        return !appId || cached.map[appId] !== undefined;
+      };
+      if (Object.values(devices).every(isKnown)) return cached.map;
+    }
     try {
       const apps = await this.api.apps.getApps();
       const map = {};
@@ -1663,6 +1728,7 @@ class DeviceWatchdogApp extends Homey.App {
           if (app.id) map[app.id] = name;
         }
       }
+      this._appNames = { map, loadedAt: Date.now() };
       return map;
     } catch (err) {
       this.error('Konnte App-Namen nicht laden:', err);
@@ -1802,9 +1868,13 @@ class DeviceWatchdogApp extends Homey.App {
   // Widget-facing summary: same counts/alarm as the Watchdog status device tile, plus
   // (unlike that capability-only tile) which devices are actually affected, since when,
   // and a category-specific detail.
+  //
+  // Every open widget asks for this once a minute, so it only looks up the few affected devices
+  // in homey-api's in-memory copy. Zone names are the ones from the last scan.
   async getWidgetSummary() {
-    const rawDevices = await this.getRawDevices();
-    const rawById = Object.fromEntries(rawDevices.map((d) => [d.id, d]));
+    this._noteActivity('Widget');
+    await this._ensureApi();
+    const devices = await this.api.devices.getDevices();
     const scanById = Object.fromEntries((this.lastScan?.all || []).map((d) => [d.id, d]));
 
     // Always one entry per flagged id, even if the device vanished from the live list
@@ -1812,11 +1882,11 @@ class DeviceWatchdogApp extends Homey.App {
     // dropping it here would leave the detail list short of what the count promises.
     const buildEntries = (ids, category, extra) => ids
       .map((id) => {
-        const raw = rawById[id] || null;
+        const raw = devices[id] || null;
         return {
           id,
           name: raw ? raw.name : id,
-          zone: raw ? raw.zone : null,
+          zone: raw && raw.zone ? (this._zoneMap[raw.zone] || null) : null,
           since: this.problemSince[category][id] || null,
           ...extra(raw, id),
         };
@@ -1837,8 +1907,8 @@ class DeviceWatchdogApp extends Homey.App {
     const lowBattery = buildEntries(lowBatteryIds, 'lowBattery', (raw, id) => ({
       battery: scanById[id]?.battery || null,
       batteryValue: scanById[id]?.batteryValue ?? null,
-      batteryTypes: raw ? raw.batteryTypes : null,
-      batteryTypeOverride: raw ? raw.batteryTypeOverride : null,
+      batteryTypes: raw ? this._batteryTypes(raw) : null,
+      batteryTypeOverride: raw ? this._batteryTypeOverride(id) : null,
     }));
     const unavailable = buildEntries(unavailableIds, 'unavailable', (raw) => ({
       lastSeenAt: raw ? raw.lastSeenAt || null : null,
@@ -1892,6 +1962,7 @@ class DeviceWatchdogApp extends Homey.App {
   async _runScanInternal(source) {
     await this._ensureApi();
 
+    this._noteActivity(`Scan ${source}`);
     this.log(`Starte Scan (Quelle: ${source})`);
 
     // $cache: false - once realtime-connected, getDevices() normally just returns the
@@ -2013,7 +2084,7 @@ class DeviceWatchdogApp extends Homey.App {
       const extra = names.length - 10;
       return names.length ? ` (${names.slice(0, 10).join(', ')}${extra > 0 ? ` +${extra} weitere` : ''})` : '';
     };
-    this.log(`Scan abgeschlossen: ${result.all.length} Geräte, ${result.notReporting.length} offline${nameList(result.notReporting)}, ${result.lowBattery.length} Batteriewarnungen${nameList(result.lowBattery)}, ${(result.alarm || []).length} Alarme${nameList(result.alarm || [])}`);
+    this.log(`Scan abgeschlossen: ${result.all.length} Geräte, ${result.notReporting.length} offline${nameList(result.notReporting)}, ${result.lowBattery.length} Batteriewarnungen${nameList(result.lowBattery)}, ${(result.alarm || []).length} Alarme${nameList(result.alarm || [])}, ${this._memoryText()}`);
 
     return this.lastScan;
   }
