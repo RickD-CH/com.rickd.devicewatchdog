@@ -1210,6 +1210,42 @@
       // ---------------------------------------------------------------
       // Rule helpers
       // ---------------------------------------------------------------
+      // state.rules is what the page shows and edits, syncedRules the last state shared with the
+      // app. Only the difference is saved (see applyRulePatch in lib/rules.js), so a pause a
+      // Flow set while this page was open is not undone by the next edit here.
+      var syncedRules = [];
+
+      function adoptRules(rules) {
+        state.rules = rules;
+        syncedRules = JSON.parse(JSON.stringify(rules));
+      }
+
+      function rulePatch() {
+        var before = {};
+        syncedRules.forEach(function (r) { before[r.id] = r; });
+        var patch = { upsert: [], remove: [] };
+        state.rules.forEach(function (rule) {
+          var old = before[rule.id];
+          delete before[rule.id];
+          var set = {};
+          Object.keys(rule).forEach(function (key) {
+            if (old ? JSON.stringify(rule[key]) !== JSON.stringify(old[key]) : rule[key] !== null) {
+              set[key] = rule[key] === undefined ? null : rule[key];
+            }
+          });
+          if (Object.keys(set).length) {
+            patch.upsert.push({ id: rule.id, matchType: rule.matchType, matchValue: rule.matchValue, label: rule.label, set: set });
+          }
+        });
+        Object.keys(before).forEach(function (id) { patch.remove.push({ id: id, pausedUntil: before[id].pausedUntil }); });
+        return patch;
+      }
+
+      function hasUnsavedRules() {
+        var patch = rulePatch();
+        return patch.upsert.length > 0 || patch.remove.length > 0;
+      }
+
       function getDeviceRule(id) {
         return state.rules.find(function (r) { return r.matchType === 'id' && r.matchValue === id; });
       }
@@ -3106,7 +3142,7 @@
           btn.disabled = true;
           apiCall('POST', '/settings/reset', {}).then(function (result) {
             state.config = result.config;
-            state.rules = result.rules;
+            adoptRules(result.rules);
             // Reset wipes every rule, so nothing can be stale anymore - no need for a
             // round-trip to confirm that.
             state.staleRules = [];
@@ -3159,7 +3195,7 @@
             state.staleRules = results[0];
             renderStaleRules();
             if (results[1]) {
-              state.rules = results[1].rules;
+              adoptRules(results[1].rules);
               renderDevices();
             }
           });
@@ -3357,6 +3393,11 @@
       var saveAgainNeeded = false;
 
       function saveAll() {
+        // The background refresh waits for a pending auto-save - it has started now.
+        if (autoSaveTimer) {
+          clearTimeout(autoSaveTimer);
+          autoSaveTimer = null;
+        }
         if (saveInFlight) {
           saveAgainNeeded = true;
           return;
@@ -3377,12 +3418,16 @@
         var anchorRow = anchorId ? document.querySelector('.device-row[data-id="' + anchorId + '"]') : null;
         var anchorOffset = anchorRow ? anchorRow.getBoundingClientRect().top : null;
 
-        var payload = { config: readSettingsTab(), rules: state.rules };
+        var payload = { config: readSettingsTab(), rulePatch: rulePatch() };
+        var sentRules = JSON.stringify(state.rules);
         setSaveStatus(Homey.__('save.saving'), false);
 
         return apiCall('POST', '/config', payload).then(function (saved) {
           state.config = saved.config;
-          state.rules = saved.rules;
+          // Edited again while this save was on its way: keep those edits, they go out with
+          // the queued next save as the difference to what was just sent.
+          if (JSON.stringify(state.rules) === sentRules) adoptRules(saved.rules);
+          else syncedRules = JSON.parse(sentRules);
           if (!isEditingConfigField()) fillSettingsTab();
           // Gespeicherte Regeln (z.B. "Batterie ignorieren") wirken sich auf den Status aus -
           // ohne frischen Scan wuerde die Liste noch die alten Badges/Filter-Zugehoerigkeiten zeigen.
@@ -3435,9 +3480,13 @@
           // Only this one field - never the rest of state.config, which may hold unsaved edits.
           var pauseChanged = res[1].config.globalPausedUntilMs !== state.config.globalPausedUntilMs;
           state.config.globalPausedUntilMs = res[1].config.globalPausedUntilMs;
+          // Rules changed by a Flow meanwhile - shown right away, unless there are own edits.
+          var rulesChanged = !saveInFlight && !autoSaveTimer && !hasUnsavedRules()
+            && JSON.stringify(res[1].rules) !== JSON.stringify(state.rules);
+          if (rulesChanged) adoptRules(res[1].rules);
           var freshAt = status && status.lastScan && status.lastScan.generatedAt;
           if (!freshAt || freshAt === (state.lastScan && state.lastScan.generatedAt)) {
-            if (pauseChanged) renderDevices();
+            if (pauseChanged || rulesChanged) renderDevices();
             return null;
           }
           return Promise.all([apiCall('GET', '/devices/raw'), apiCall('GET', '/devices/unavailable')]).then(function (r) {
@@ -3464,7 +3513,7 @@
         apiCall('GET', '/rules/stale'),
       ]).then(function (results) {
         state.config = results[0].config;
-        state.rules = results[0].rules;
+        adoptRules(results[0].rules);
         state.lastScan = results[1].lastScan;
         state.devices = results[2];
         state.log = results[3];

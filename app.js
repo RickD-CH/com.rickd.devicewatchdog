@@ -30,12 +30,10 @@ const APP_NAMES_TTL_MS = 60 * 60 * 1000;
 // already persisted (lastScan + eventLog together).
 const MAX_UPDATE_STATS_ENTRIES = 20;
 
-// How long an auto-test's own re-sent capability value is excluded from counting as a
-// genuine report in _recordUpdateStat (see _runAutoTests/_pendingAutoTestExclusion below).
-// Long enough to cover realtime propagation delay after the test call resolves, short
-// enough that a driver which never actually bumps lastUpdated for a same-value write
-// doesn't end up permanently blind to real future updates on that capability.
-const AUTO_TEST_EXCLUSION_TTL_MS = 5 * 60 * 1000;
+// An auto-test (see _runAutoTests) re-sends a capability's own value, which bumps its
+// lastUpdated like a real report. A timestamp from the start of the test until this long after
+// its end is therefore the test's own echo and never counts as a report in _recordUpdateStat.
+const AUTO_TEST_ECHO_MS = 30 * 1000;
 
 // Capabilities safe to re-set with their own current value as a reachability test:
 // this round-trips to the hardware (so a failure means the device is truly unreachable)
@@ -230,7 +228,7 @@ class DeviceWatchdogApp extends Homey.App {
         ? raw.firstSeenTs
         : (entries.length ? entries[0].ts : null);
       this._updateStats[id] = {
-        entries, maxGapMs, firstSeenTs,
+        entries, maxGapMs, firstSeenTs, ...(raw && raw.autoTest ? { autoTest: raw.autoTest } : {}),
       };
     }
     this._updateStatsDirty = false;
@@ -256,18 +254,12 @@ class DeviceWatchdogApp extends Homey.App {
     this._unavailableStartedAt = new Map();
     this._pendingUnavailableTimers = new Map();
     this._confirmedUnavailable = new Set();
-    // deviceId -> { capId, setAt } - armed by _runAutoTests right after a successful
-    // auto-heal test, consumed/expired in _recordUpdateStat. See AUTO_TEST_EXCLUSION_TTL_MS.
-    this._pendingAutoTestExclusion = new Map();
 
     this._registerFlowCards();
 
     try {
-      this.api = await HomeyAPI.createAppAPI({ homey: this.homey });
-      await this._primeAvailabilityMap();
-      await this._connectRealtime();
+      await this._ensureApi();
     } catch (err) {
-      this._apiInitError = err;
       this.error('Konnte HomeyAPI nicht initialisieren:', err);
     }
 
@@ -340,12 +332,13 @@ class DeviceWatchdogApp extends Homey.App {
   // re-syncs availability afterwards so a silently-missed transition still gets caught -
   // both cheaper and more reliable than trying to hook into internal socket events.
   async _checkRealtimeConnection() {
-    if (!this.api) return;
+    await this._ensureApi();
 
     if (!this.api.devices.isConnected()) {
       this.log('Realtime-Verbindung getrennt, verbinde neu...');
       await this.api.devices.connect();
     }
+    this._listenRealtime(); // no-op unless the very first connection failed
 
     await this._reconcileAvailability();
   }
@@ -557,7 +550,7 @@ class DeviceWatchdogApp extends Homey.App {
 
     return Object.values(devices)
       .filter((d) => !this._isOwnDevice(d)
-        && TESTABLE_CAPABILITIES.some((id) => (d.capabilities || []).includes(id))
+        && this._findTestCapability(d) !== null
         && (!q || d.name.toLowerCase().includes(q)))
       .map((d) => ({ id: d.id, name: d.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -647,6 +640,12 @@ class DeviceWatchdogApp extends Homey.App {
 
   async _connectRealtime() {
     await this.api.devices.connect();
+    this._listenRealtime();
+  }
+
+  _listenRealtime() {
+    if (!this._needsListener) return;
+    this._needsListener = false;
     this.api.devices.on('device.update', (device) => this._handleDeviceUpdate(device));
   }
 
@@ -712,42 +711,22 @@ class DeviceWatchdogApp extends Homey.App {
     const { rule } = scanner.findRuleIndexed({ id: device.id }, this._ruleIndex);
     const includeBattery = rule ? rule.includeBatteryForReporting !== false : true;
 
-    // An auto-heal test (_runAutoTests) re-sends a capability's own current value, which
-    // typically bumps its lastUpdated the same as a real report would. Left uncorrected,
-    // that would mask the true reporting gap on exactly the devices whose threshold most
-    // needs raising - see AUTO_TEST_EXCLUSION_TTL_MS. Excluded here, not just deduped, so a
-    // device with only that capability correctly records "nothing this pass" when it's
-    // truly quiet, rather than falling back to the auto-test's own timestamp.
-    let excludedCapId = null;
-    const pendingExclusion = this._pendingAutoTestExclusion.get(device.id);
-    if (pendingExclusion) {
-      if (Date.now() - pendingExclusion.setAt > AUTO_TEST_EXCLUSION_TTL_MS) {
-        this._pendingAutoTestExclusion.delete(device.id);
-      } else {
-        excludedCapId = pendingExclusion.capId;
-      }
-    }
+    // The last auto-test's own write (see AUTO_TEST_ECHO_MS) must not count as a report: it
+    // would hide the true gap on exactly the devices whose threshold most needs raising. The
+    // window is kept with the stats, because the capability keeps carrying that timestamp until
+    // the device really reports again - over many scans, and over an app restart.
+    const autoTest = this._updateStats[device.id]?.autoTest;
 
     let freshest = null;
     let freshestCapId = null;
     for (const [capId, cap] of Object.entries(device.capabilitiesObj || {})) {
       if (!cap || !cap.lastUpdated) continue;
       if (!includeBattery && BATTERY_CAPABILITIES.includes(String(capId).split('.')[0])) continue;
-      if (capId === excludedCapId) continue;
       const time = new Date(cap.lastUpdated).getTime();
+      if (autoTest && capId === autoTest.capId && time >= autoTest.from && time <= autoTest.to) continue;
       if (Number.isFinite(time) && (freshest === null || time > freshest)) {
         freshest = time;
         freshestCapId = capId;
-      }
-    }
-
-    // The excluded capability's own timestamp catching up to/past setAt means the auto-test's
-    // write has landed - consume the exclusion so future organic updates to it count again.
-    if (pendingExclusion && excludedCapId) {
-      const excludedCap = device.capabilitiesObj?.[excludedCapId];
-      const excludedTime = excludedCap?.lastUpdated ? new Date(excludedCap.lastUpdated).getTime() : NaN;
-      if (Number.isFinite(excludedTime) && excludedTime >= pendingExclusion.setAt) {
-        this._pendingAutoTestExclusion.delete(device.id);
       }
     }
 
@@ -1234,10 +1213,10 @@ class DeviceWatchdogApp extends Homey.App {
       this._startupGraceTimer = null;
     }
 
-    if (!(this.config.scanIntervalEnabled && this.config.scanIntervalMinutes > 0)) return;
+    if (!this._effectiveScanInterval()) return;
 
-    const ms = this.config.scanIntervalMinutes * 60 * 1000;
     const startInterval = () => {
+      const ms = Math.min(this.config.scanIntervalMinutes * 60 * 1000, MAX_TIMEOUT_MS);
       this._intervalTimer = this.homey.setInterval(() => {
         this.runScan('interval').catch((err) => this.error('Intervall-Scan fehlgeschlagen:', err));
       }, ms);
@@ -1269,8 +1248,13 @@ class DeviceWatchdogApp extends Homey.App {
     }
   }
 
+  // Minutes between automatic scans, 0 = switched off.
+  _effectiveScanInterval() {
+    return this.config.scanIntervalEnabled && this.config.scanIntervalMinutes > 0 ? this.config.scanIntervalMinutes : 0;
+  }
+
   isInStartupGrace() {
-    return this._startupGraceTimer !== null;
+    return !!this._startupGraceTimer;
   }
 
   // The Homey's own time zone (IANA name), or undefined to fall back to the process's zone. The
@@ -1452,8 +1436,11 @@ class DeviceWatchdogApp extends Homey.App {
     this._ruleIndex = scanner.buildRuleIndex(rules);
   }
 
-  async saveConfig({ config, rules } = {}) {
+  // `rules` replaces the whole list, `rulePatch` only applies the caller's own changes (see
+  // lib/rules.js#applyRulePatch) - the Settings page uses the latter.
+  async saveConfig({ config, rules, rulePatch } = {}) {
     const alarmWatchBefore = !!this.config.alarmWatchEnabled;
+    const intervalBefore = this._effectiveScanInterval();
     if (config && typeof config === 'object') {
       this.config = {
         ...DEFAULT_CONFIG,
@@ -1484,8 +1471,11 @@ class DeviceWatchdogApp extends Homey.App {
       this.homey.settings.set(SETTINGS_KEY_CONFIG, this.config);
     }
 
-    if (Array.isArray(rules)) {
-      this._setRules(rules.map(rulesLib.sanitizeRule));
+    let newRules = null;
+    if (Array.isArray(rules)) newRules = rules;
+    else if (rulePatch && typeof rulePatch === 'object') newRules = rulesLib.applyRulePatch(this.rules, rulePatch);
+    if (newRules) {
+      this._setRules(newRules.map(rulesLib.sanitizeRule));
       this.homey.settings.set(SETTINGS_KEY_RULES, this.rules);
 
       // A rule change can flip a device's exclusion status (pause, "Ignore unavailable",
@@ -1515,7 +1505,14 @@ class DeviceWatchdogApp extends Homey.App {
       await this._updateWatchdogDevice({ alarmCount: this._alarmIds().length });
     }
 
-    this._scheduleInterval({ runImmediately: false });
+    // Only when the interval itself changed: restarting the timer on every save would push the
+    // next automatic scan back each time (a pause Flow that runs more often than the interval
+    // then stops automatic scans altogether). During the startup grace period the pending first
+    // scan stays - it reads the interval when it starts.
+    const intervalNow = this._effectiveScanInterval();
+    if (intervalNow !== intervalBefore && !(intervalNow > 0 && this.isInStartupGrace())) {
+      this._scheduleInterval({ runImmediately: false });
+    }
 
     return this.getConfig();
   }
@@ -1573,21 +1570,48 @@ class DeviceWatchdogApp extends Homey.App {
   // Devices / status (used by api.js)
   // ---------------------------------------------------------------------
 
+  // Creates the API and finishes whatever part of the start did not work before. The steps are
+  // tracked separately: right after a Homey boot the device list or the realtime connection can
+  // fail although the API itself exists - without a retry, devices that were already offline
+  // would never be counted and no live update would arrive until the next app restart. The
+  // realtime connection is retried by _checkRealtimeConnection, not on every call.
   async _ensureApi() {
-    if (this.api) return this.api;
-
-    try {
-      this.api = await HomeyAPI.createAppAPI({ homey: this.homey });
-      this._apiInitError = null;
-      await this._primeAvailabilityMap();
-      await this._connectRealtime();
-    } catch (err) {
-      this._apiInitError = err;
-      this.error('HomeyAPI-Initialisierung erneut fehlgeschlagen:', err);
-      throw new Error(`HomeyAPI nicht verfügbar: ${err.message}`);
+    if (this.api && !this._needsPriming) return this.api;
+    if (!this._apiSetupPromise) {
+      this._apiSetupPromise = this._setupApi().finally(() => {
+        this._apiSetupPromise = null;
+      });
     }
-
+    await this._apiSetupPromise;
     return this.api;
+  }
+
+  async _setupApi() {
+    const isNew = !this.api;
+    if (isNew) {
+      try {
+        this.api = await HomeyAPI.createAppAPI({ homey: this.homey });
+        this._apiInitError = null;
+        this._needsPriming = true;
+        this._needsListener = true;
+      } catch (err) {
+        this._apiInitError = err;
+        this.error('HomeyAPI-Initialisierung fehlgeschlagen:', err);
+        throw new Error(`HomeyAPI nicht verfügbar: ${err.message}`);
+      }
+    }
+    if (this._needsPriming) {
+      try {
+        await this._primeAvailabilityMap();
+        this._needsPriming = false;
+      } catch (err) {
+        this.error('Geräteliste beim Start nicht lesbar, neuer Versuch folgt:', err);
+      }
+    }
+    if (isNew) {
+      await this._connectRealtime()
+        .catch((err) => this.error('Realtime-Verbindung beim Start fehlgeschlagen, neuer Versuch folgt:', err));
+    }
   }
 
   async getRawDevices() {
@@ -2121,8 +2145,12 @@ class DeviceWatchdogApp extends Homey.App {
       const staleSince = entry.lastUpdated;
 
       try {
+        const startedAt = Date.now();
         const { capabilityId } = await this._performCapabilityTest(device);
-        this._pendingAutoTestExclusion.set(device.id, { capId: capabilityId, setAt: Date.now() });
+        const bucket = this._updateStats[device.id] || { entries: [], maxGapMs: null, firstSeenTs: null };
+        bucket.autoTest = { capId: capabilityId, from: startedAt, to: Date.now() + AUTO_TEST_ECHO_MS };
+        this._updateStats[device.id] = bucket;
+        this._updateStatsDirty = true;
 
         entry.status = 'OK';
         entry.lastUpdated = scanner.formatDate(new Date());
@@ -2208,7 +2236,7 @@ class DeviceWatchdogApp extends Homey.App {
         ?.trigger({ count: countedRecoveredNotReporting.length, devices: devicesList })
         .catch((err) => this.error('Trigger devices_reporting_again_summary fehlgeschlagen:', err));
 
-      this._notifyTimeline(this.homey.__('backend.timelineReportingAgain', { count: recoveredNotReporting.length, devices: devicesList }), 'notReporting');
+      this._notifyTimeline(this.homey.__('backend.timelineReportingAgain', { count: countedRecoveredNotReporting.length, devices: devicesList }), 'notReporting');
     }
 
     if (recoveredLowBattery.length) {
@@ -2363,7 +2391,12 @@ class DeviceWatchdogApp extends Homey.App {
     // too: otherwise every ongoing problem would be announced as "newly found" again the moment
     // the pause ends. (A device excluded outright, "monitored" off, still drops out cleanly.)
     const pausedIds = new Set((result.excluded || []).filter((d) => d.reason === 'paused').map((d) => d.id));
-    const keepFlag = (id) => !knownIds.has(id) || pausedIds.has(id);
+    // Missing from two scans in a row = deleted from Homey, not a hiccup: forget it, otherwise
+    // e.g. a removed low-battery device keeps the virtual device's counter and alarm on forever.
+    const missedBefore = this._missingFlaggedIds || new Set();
+    this._missingFlaggedIds = new Set([...prevNotReporting, ...prevLowBattery, ...prevLowBatteryConfirmed, ...prevAlarm]
+      .filter((id) => !knownIds.has(id)));
+    const keepFlag = (id) => (knownIds.has(id) ? pausedIds.has(id) : !missedBefore.has(id));
     const carriedNotReporting = [...prevNotReporting].filter(keepFlag);
     const carriedLowBattery = [...prevLowBattery].filter(keepFlag);
     const carriedLowBatteryConfirmed = [...prevLowBatteryConfirmed].filter(keepFlag);
