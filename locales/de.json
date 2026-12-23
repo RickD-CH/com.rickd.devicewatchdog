@@ -299,6 +299,11 @@
     "donateButton": "☕ Unterstützen (PayPal)"
   },
   "log": {
+    "searchPlaceholder": "Gerät oder Zone suchen…",
+    "filterAll": "Alle Ereignisse",
+    "filterTests": "Tests",
+    "countFiltered": "__count__ von __total__ Einträgen",
+    "noMatch": "Keine passenden Einträge.",
     "count": "__count__ Eintrag/Einträge",
     "empty": "Noch keine Ereignisse aufgezeichnet.",
     "notReporting": "__device__ meldet sich nicht mehr",

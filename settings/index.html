@@ -702,10 +702,25 @@
 
   <!-- ============ TAB: VERLAUF ============ -->
   <div class="tab-panel" id="tab-log">
-    <div class="toolbar">
-      <span id="log-info" class="hint" style="margin:0;"></span>
-      <span class="spacer"></span>
-      <button class="btn small" id="btn-clear-log">Verlauf leeren</button>
+    <div class="devices-toolbar">
+      <div class="search-wrap">
+        <input type="text" class="search-input hy-nostyle" id="log-search" />
+        <button class="search-clear" id="btn-clear-log-search" style="display:none;">✕</button>
+      </div>
+      <div class="devices-actions">
+        <select class="select-input" id="log-filter">
+          <option value="all" id="opt-log-all"></option>
+          <option value="notReporting" id="opt-log-notReporting"></option>
+          <option value="unavailable" id="opt-log-unavailable"></option>
+          <option value="lowBattery" id="opt-log-lowBattery"></option>
+          <option value="alarm" id="opt-log-alarm"></option>
+          <option value="tests" id="opt-log-tests"></option>
+        </select>
+        <button class="btn" id="btn-clear-log">Verlauf leeren</button>
+      </div>
+      <div class="devices-info">
+        <span id="log-info" class="hint" style="margin:0;"></span>
+      </div>
     </div>
     <div id="log-list" class="device-list"></div>
   </div>
@@ -824,6 +839,14 @@
         document.getElementById('rec-empty').textContent = Homey.__('recommendations.empty');
         document.getElementById('btn-apply-all-recommendations').textContent = Homey.__('recommendations.applyAllButton');
         document.getElementById('btn-clear-log').textContent = Homey.__('log.clearButton');
+        document.getElementById('log-search').placeholder = Homey.__('log.searchPlaceholder');
+        document.getElementById('btn-clear-log-search').title = Homey.__('devices.clearSearch');
+        document.getElementById('opt-log-all').textContent = Homey.__('log.filterAll');
+        document.getElementById('opt-log-notReporting').textContent = Homey.__('stats.offline');
+        document.getElementById('opt-log-unavailable').textContent = Homey.__('stats.unavailable');
+        document.getElementById('opt-log-lowBattery').textContent = Homey.__('stats.lowBattery');
+        document.getElementById('opt-log-alarm').textContent = Homey.__('stats.alarm');
+        document.getElementById('opt-log-tests').textContent = Homey.__('log.filterTests');
         document.getElementById('btn-clear-search').title = Homey.__('devices.clearSearch');
         document.getElementById('btn-run-scan').textContent = Homey.__('devices.scanNow');
         document.getElementById('btn-resume-global').textContent = Homey.__('devices.resumeNow');
@@ -2901,16 +2924,37 @@
         }
       }
 
+      // A recovery belongs to the problem it ends, so each filter shows the whole story.
+      var LOG_FILTER_TYPES = {
+        notReporting: ['notReporting', 'notReportingRecovered'],
+        unavailable: ['unavailable', 'available'],
+        lowBattery: ['lowBattery', 'lowBatteryRecovered'],
+        alarm: ['alarm', 'alarmCleared'],
+        tests: ['testSuccess', 'testFailure', 'autoTestHeal'],
+      };
+
+      function filteredLog() {
+        var types = LOG_FILTER_TYPES[document.getElementById('log-filter').value];
+        var query = document.getElementById('log-search').value.trim().toLowerCase();
+        return state.log.filter(function (entry) {
+          if (types && types.indexOf(entry.type) === -1) return false;
+          return !query || ((entry.device || '') + ' ' + (entry.zone || '')).toLowerCase().indexOf(query) !== -1;
+        });
+      }
+
       function renderLog() {
         var list = document.getElementById('log-list');
-        document.getElementById('log-info').textContent = Homey.__('log.count', { count: state.log.length });
+        var entries = filteredLog();
+        document.getElementById('log-info').textContent = entries.length === state.log.length
+          ? Homey.__('log.count', { count: state.log.length })
+          : Homey.__('log.countFiltered', { count: entries.length, total: state.log.length });
 
-        if (!state.log.length) {
-          list.innerHTML = '<div class="log-empty">' + Homey.__('log.empty') + '</div>';
+        if (!entries.length) {
+          list.innerHTML = '<div class="log-empty">' + Homey.__(state.log.length ? 'log.noMatch' : 'log.empty') + '</div>';
           return;
         }
 
-        list.innerHTML = state.log.map(function (entry) {
+        list.innerHTML = entries.map(function (entry) {
           return '' +
             '<div class="log-row">' +
             '<span class="log-icon">' + (LOG_ICONS[entry.type] || '•') + '</span>' +
@@ -3084,6 +3128,17 @@
           return '<li>' + escapeHtml(r.label) + '</li>';
         }).join('');
       }
+
+      document.getElementById('log-filter').addEventListener('change', renderLog);
+      document.getElementById('log-search').addEventListener('input', function (e) {
+        document.getElementById('btn-clear-log-search').style.display = e.target.value ? '' : 'none';
+        renderLog();
+      });
+      document.getElementById('btn-clear-log-search').addEventListener('click', function () {
+        document.getElementById('log-search').value = '';
+        this.style.display = 'none';
+        renderLog();
+      });
 
       document.getElementById('btn-clear-log').addEventListener('click', function () {
         Homey.confirm(Homey.__('log.clearConfirm'), null, function (err, confirmed) {

@@ -299,6 +299,11 @@
     "donateButton": "☕ Støtt (PayPal)"
   },
   "log": {
+    "searchPlaceholder": "Søk etter enhet eller sone…",
+    "filterAll": "Alle hendelser",
+    "filterTests": "Tester",
+    "countFiltered": "__count__ av __total__ oppføringer",
+    "noMatch": "Ingen treff.",
     "count": "__count__ oppføring(er)",
     "empty": "Ingen hendelser registrert ennå.",
     "notReporting": "__device__ sluttet å rapportere",

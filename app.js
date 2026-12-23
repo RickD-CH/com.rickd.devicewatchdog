@@ -10,6 +10,7 @@ const {
   formatDuration, msUntilNextTimeOfDay, wallClockToMs, formatWallClock,
 } = require('./lib/time');
 const watch = require('./lib/watch');
+const { trimEventLog } = require('./lib/eventLog');
 
 const SETTINGS_KEY_CONFIG = 'config';
 const SETTINGS_KEY_RULES = 'rules';
@@ -48,9 +49,6 @@ const TESTABLE_CAPABILITIES = ['onoff', 'dim', 'windowcoverings_set', 'target_te
 // Matches the capabilities lib/scanner.js itself treats as battery-relevant (percentage
 // or alarm) - used to hide battery-related settings for devices that have neither.
 const BATTERY_CAPABILITIES = ['measure_battery', 'alarm_battery'];
-
-// Rolling cap for the Verlauf/log tab - keeps homey.settings from growing unbounded.
-const MAX_LOG_ENTRIES = 200;
 
 // Config key that switches Timeline entries on/off per problem category (recoveries use
 // their category's key too) - see _notifyTimeline.
@@ -569,7 +567,8 @@ class DeviceWatchdogApp extends Homey.App {
     this.eventLog.unshift({
       ts: Date.now(), type, device: device || '', zone: zone || '', detail: detail || null,
     });
-    if (this.eventLog.length > MAX_LOG_ENTRIES) this.eventLog.length = MAX_LOG_ENTRIES;
+    // Rolling cap - keeps homey.settings from growing unbounded.
+    this.eventLog = trimEventLog(this.eventLog);
     this.homey.settings.set(SETTINGS_KEY_EVENT_LOG, this.eventLog);
   }
 

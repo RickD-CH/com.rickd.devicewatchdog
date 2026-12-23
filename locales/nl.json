@@ -299,6 +299,11 @@
     "donateButton": "☕ Steun (PayPal)"
   },
   "log": {
+    "searchPlaceholder": "Apparaat of zone zoeken…",
+    "filterAll": "Alle gebeurtenissen",
+    "filterTests": "Tests",
+    "countFiltered": "__count__ van __total__ items",
+    "noMatch": "Geen overeenkomende items.",
     "count": "__count__ item(s)",
     "empty": "Nog geen gebeurtenissen vastgelegd.",
     "notReporting": "__device__ rapporteert niet meer",

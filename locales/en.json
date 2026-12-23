@@ -299,6 +299,11 @@
     "donateButton": "☕ Support (PayPal)"
   },
   "log": {
+    "searchPlaceholder": "Search device or zone…",
+    "filterAll": "All events",
+    "filterTests": "Tests",
+    "countFiltered": "__count__ of __total__ entries",
+    "noMatch": "No matching entries.",
     "count": "__count__ entr(y/ies)",
     "empty": "No events recorded yet.",
     "notReporting": "__device__ stopped reporting",

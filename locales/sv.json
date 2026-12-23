@@ -299,6 +299,11 @@
     "donateButton": "☕ Stöd (PayPal)"
   },
   "log": {
+    "searchPlaceholder": "Sök enhet eller zon…",
+    "filterAll": "Alla händelser",
+    "filterTests": "Tester",
+    "countFiltered": "__count__ av __total__ poster",
+    "noMatch": "Inga matchande poster.",
     "count": "__count__ post(er)",
     "empty": "Inga händelser registrerade än.",
     "notReporting": "__device__ slutade rapportera",
