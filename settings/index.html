@@ -86,59 +86,47 @@
       color: var(--color-muted); margin: 2px 0 0;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    /* Icon + short label, four equal-width tabs. Every label has to fit a quarter of a
+       320px phone, which is why the recommendations tab is labelled "Tips" (the panel
+       title still says "Recommendations") and Support lives at the end of the settings. */
     .tabs {
       display: flex;
-      align-items: center;
-      gap: 2px;
       border-bottom: 1px solid var(--color-border);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       position: sticky;
       top: 0;
       background: var(--color-card-bg);
       z-index: 5;
-      padding: 4px 4px 6px;
-      /* Icon-only tabs (see the buttons' markup) sidestep the German-label-length problem
-         entirely - text/scroll attempts are kept in git history. overflow-x stays as a
-         fallback for a narrow window or a future 6th tab; scrollbar chrome hidden either
-         way, so a fallback scroll still doesn't look like one. */
-      overflow-x: auto;
-      scrollbar-width: none; /* Firefox */
-      -ms-overflow-style: none; /* old Edge/IE */
+      padding-top: 4px;
     }
-    .tabs::-webkit-scrollbar { display: none; } /* Chrome/Safari/the embedded webview */
-    .tabs .spacer { flex: 1; }
     #save-status { color: var(--color-muted); font-size: 12px; }
     .tab-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 48px;
       border: none;
+      border-bottom: 3px solid transparent;
       background: none;
-      padding: 8px;
-      border-radius: 8px;
+      padding: 7px 0 5px;
       cursor: pointer;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      /* Reserves enough box for the visually-scaled .tab-icon below (~20px * 1.7 ≈ 34px)
-         without overlapping the next button - transform doesn't grow the layout box on its
-         own, only the paint, so the box has to be sized for that up front. */
-      min-width: 46px;
-      min-height: 40px;
-      flex-shrink: 0;
+      gap: 6px;
+      font-family: inherit;
       color: var(--color-muted);
-      /* Emoji render at full colour regardless of `color` above - this only dims the .active
-         background/no-op text colour below, kept for when a future tab uses a text glyph
-         instead of an emoji. */
     }
-    .tab-btn.active { background: var(--color-info-bg); }
-    /* Plain font-size alone was reported not to visibly grow the emoji in at least one
-       real webview (a known platform quirk - colour/bitmap emoji fonts often don't scale
-       cleanly with font-size the way text glyphs do). transform:scale is a paint-time
-       operation instead of a font-metric one, so it works regardless of that. */
+    .tab-btn.active { border-bottom-color: #1a73e8; color: var(--color-text); font-weight: 600; }
+    /* transform:scale as well as font-size: some webviews don't grow colour emoji with
+       font-size alone. */
     .tab-icon {
       display: inline-block;
-      font-size: 20px;
+      font-size: 18px;
       line-height: 1;
-      transform: scale(1.7);
+      transform: scale(1.2);
     }
+    .tab-label { font-size: 11px; line-height: 1.2; white-space: nowrap; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     .card {
@@ -149,9 +137,10 @@
       background: var(--color-card-bg);
     }
     .card h2 { font-size: 15px; margin: 0 0 12px; }
-    /* Restates which section this is, now that the tab triggers themselves are icon-only
-       (no text label up in the .tabs bar to confirm it once you're actually inside one). */
     .tab-panel-title { font-size: 17px; margin: 0 0 14px; }
+    #tab-title-support { margin-top: 24px; }
+    .rec-options { margin-top: 18px; border-top: 1px solid var(--color-border); padding-top: 12px; }
+    .rec-options summary { cursor: pointer; font-size: 13px; color: var(--color-muted); margin-bottom: 12px; }
     .field-row { margin-bottom: 4px; }
     .field-row label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--color-text); }
     .field-row input[type="text"], .field-row input[type="number"], .field-row textarea {
@@ -193,19 +182,25 @@
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
     .toolbar .spacer { flex: 1; }
-    /* Same reshuffle class as .stat-grid (see there): whether this fit on the sort
-       dropdown's line or wrapped onto its own depended on the exact available width,
-       so it flipped along with whatever was resizing the surrounding container. A
-       100% flex-basis forces it onto its own line unconditionally - deterministic
-       regardless of width, instead of a coin flip every time something nearby resizes. */
-    #last-scan-info { flex-basis: 100%; }
-    /* Fixed 3-column grid, not width-derived flex-wrap: the old version picked its column
+    /* Search gets its own full line, scan button + sort share the next one, the last-scan
+       line follows. Fixed lines on purpose: nothing may wrap differently depending on
+       the exact width (see .stat-grid below). */
+    .devices-toolbar { margin-bottom: 12px; }
+    .devices-toolbar .search-wrap { display: flex; margin-bottom: 8px; }
+    .devices-toolbar .search-input { width: 100%; min-width: 0; }
+    .devices-toolbar .devices-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+    .devices-toolbar .devices-actions .btn { flex: none; }
+    .devices-toolbar .select-input { flex: 1 1 0; min-width: 0; }
+    .devices-toolbar .devices-info { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+    /* Fixed 4-column grid, not width-derived flex-wrap: the old version picked its column
        count from whatever width happened to be available, which included any scrollbar -
        ours or an outer container's we don't control - appearing/disappearing as the
        device list's length changed (e.g. clicking a filter). That reshuffled which tile
        landed in which row every time. A fixed column count can't reshuffle - tiles just
        get narrower or wider, never reordered. */
-    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; margin-bottom: 14px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+    /* Very small phones only - the longest label doesn't fit a quarter of the width there. */
+    @media (max-width: 350px) { .stat-grid { grid-template-columns: repeat(3, 1fr); } }
     .pause-all-block { margin-bottom: 14px; }
     .pause-all-block summary { cursor: pointer; font-size: 13px; color: var(--color-muted); }
     .pause-all-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 4px; }
@@ -214,14 +209,14 @@
     .search-filter-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg-alt); box-shadow: inset 3px 0 0 var(--color-info); }
     .global-pause-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg-alt); box-shadow: inset 3px 0 0 var(--color-warn); }
     .stat {
-      border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 10px; min-width: 0;
+      border: 1px solid var(--color-border); border-radius: 8px; padding: 7px 6px; min-width: 0;
       cursor: pointer; transition: border-color .15s, background-color .15s;
     }
     .stat:hover { border-color: #90caf9; }
     .stat.active { border-color: #1a73e8; background: #eaf2fe; }
-    .stat .num { font-size: 22px; font-weight: 700; }
+    .stat .num { font-size: 20px; font-weight: 700; line-height: 1.2; }
     .stat .lbl {
-      color: var(--color-muted); font-size: 11.5px; text-transform: uppercase;
+      color: var(--color-muted); font-size: 11px; line-height: 1.25;
       overflow-wrap: break-word;
     }
     .empty { color: var(--color-muted); font-style: italic; padding: 8px 4px; }
@@ -434,38 +429,31 @@
   </div>
 
   <div class="tabs">
-    <!-- Icon-only, not icon+text - the compact-text approach (see git history) still ran
-         long for German labels ("Einstellungen", "Empfehlungen"). title/aria-label carry
-         the real label for hover/screen readers; the icons themselves are set here, not via
-         applyStaticTranslations, since emoji don't need per-language translation. 💡 for
-         Empfehlungen reuses the exact icon the per-device recommendation box already shows
-         (.sn-rec-i) - same concept, same symbol. 🔍 for Geräte (not e.g. 🔌, which read as
-         "a device" rather than "monitoring") also matches the app's own mascot/icon, which
-         holds a magnifying glass. -->
-    <button class="tab-btn active" data-tab="devices" id="tab-btn-devices"><span class="tab-icon">🔍</span></button>
-    <button class="tab-btn" data-tab="log" id="tab-btn-log"><span class="tab-icon">📔</span></button>
-    <button class="tab-btn" data-tab="recommendations" id="tab-btn-recommendations"><span class="tab-icon">💡</span></button>
-    <button class="tab-btn" data-tab="settings" id="tab-btn-settings"><span class="tab-icon">⚙️</span></button>
-    <button class="tab-btn" data-tab="support" id="tab-btn-support"><span class="tab-icon">🛟</span></button>
+    <button class="tab-btn active" data-tab="devices" id="tab-btn-devices"><span class="tab-icon" aria-hidden="true">🔍</span><span class="tab-label" id="tab-label-devices"></span></button>
+    <button class="tab-btn" data-tab="log" id="tab-btn-log"><span class="tab-icon" aria-hidden="true">📔</span><span class="tab-label" id="tab-label-log"></span></button>
+    <button class="tab-btn" data-tab="recommendations" id="tab-btn-recommendations"><span class="tab-icon" aria-hidden="true">💡</span><span class="tab-label" id="tab-label-recommendations"></span></button>
+    <button class="tab-btn" data-tab="settings" id="tab-btn-settings"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-label" id="tab-label-settings"></span></button>
   </div>
 
   <!-- ============ TAB: GERÄTE ============ -->
   <div class="tab-panel active" id="tab-devices">
-    <h2 class="tab-panel-title" id="tab-title-devices">Geräte</h2>
-    <div class="toolbar">
-      <button class="btn primary" id="btn-run-scan">Scan jetzt ausführen</button>
-      <span id="save-status"></span>
+    <div class="devices-toolbar">
       <div class="search-wrap">
         <input type="text" class="search-input hy-nostyle" id="device-search" placeholder="Gerät suchen…" />
         <button class="search-clear" id="btn-clear-search" title="Suche löschen" style="display:none;">✕</button>
       </div>
-      <select class="select-input" id="device-sort">
-        <option value="priority" id="opt-sort-priority">Sortierung: Status zuerst</option>
-        <option value="name" id="opt-sort-name">Sortierung: Name (A-Z)</option>
-        <option value="zoneName" id="opt-sort-zone-name">Sortierung: Zone + Name (A-Z)</option>
-      </select>
-      <span class="spacer"></span>
-      <span id="last-scan-info" class="hint" style="margin:0;"></span>
+      <div class="devices-actions">
+        <button class="btn primary" id="btn-run-scan">Jetzt scannen</button>
+        <select class="select-input" id="device-sort">
+          <option value="priority" id="opt-sort-priority">Sortierung: Status zuerst</option>
+          <option value="name" id="opt-sort-name">Sortierung: Name (A-Z)</option>
+          <option value="zoneName" id="opt-sort-zone-name">Sortierung: Zone + Name (A-Z)</option>
+        </select>
+      </div>
+      <div class="devices-info">
+        <span id="last-scan-info" class="hint" style="margin:0;"></span>
+        <span id="save-status"></span>
+      </div>
     </div>
 
     <div class="search-filter-note" id="search-filter-note" style="display:none;">
@@ -502,34 +490,36 @@
   <div class="tab-panel" id="tab-recommendations">
     <h2 class="tab-panel-title" id="tab-title-recommendations">Empfehlungen</h2>
     <p class="hint" id="rec-hint">Geräte, deren aktueller Schwellwert ("Stunden bis 'offline'") vom beobachteten Meldeverhalten abweicht.</p>
-    <p class="hint" id="rec-dismiss-hint">"Ignorieren" blendet einen konkreten Vorschlag aus, ohne ihn zu übernehmen - taucht erst wieder auf, wenn sich die Empfehlung später auf eine andere Zahl ändert. Rückgängig geht das aktuell nur über "Zurücksetzen" in den Geräte-Details - das löscht dann aber auch alle anderen individuellen Einstellungen für dieses Gerät.</p>
-    <div class="field-row">
-      <label for="rec-min-days" id="lbl-rec-min-days">Mindest-Beobachtungsdauer (Tage)</label>
-      <input type="number" id="rec-min-days" min="0" step="1" value="7" />
-      <p class="hint" id="hint-rec-min-days">Geräte, die erst kürzer als das beobachtet werden, tauchen noch nicht auf, auch wenn schon genug Meldungen vorliegen.</p>
-    </div>
-    <div class="field-row">
-      <label for="cfg-recommendation-basis" id="lbl-recommendation-basis">Empfehlung basiert auf</label>
-      <select id="cfg-recommendation-basis">
-        <option value="max" id="opt-basis-max">Längste beobachtete Lücke</option>
-        <option value="avg" id="opt-basis-avg">Durchschnittliches Intervall</option>
-      </select>
-      <p class="hint" id="hint-recommendation-basis">Durchschnitt ergibt kürzere, aggressivere Vorschläge - für unregelmäßig meldende Geräte (z.B. Tür-/Fensterkontakte) brauchst du damit meist einen deutlich höheren Sicherheitsfaktor weiter unten, um nicht ständig übereifrige Vorschläge zu bekommen.</p>
-    </div>
-    <div class="field-row">
-      <label for="cfg-safety-factor" id="lbl-safety-factor">Sicherheitsfaktor für Empfehlungen</label>
-      <input type="text" inputmode="decimal" id="cfg-safety-factor" class="hy-nostyle" />
-      <p class="hint" id="hint-safety-factor">Wie viel Puffer die Empfehlung über die längste tatsächlich beobachtete Lücke hinaus einrechnet (Standard 1.5x). Kleiner stellen (z.B. 1.3) für engere Vorschläge - nicht unter 1.0x möglich, da sonst ein Schwellwert vorgeschlagen würde, der kürzer ist als eine bereits beobachtete Lücke.</p>
-    </div>
     <p class="hint" id="rec-loading" style="display:none;">Wird geladen…</p>
     <p class="hint" id="rec-empty" style="display:none;">Aktuell keine Empfehlungen - entweder passen alle Schwellwerte schon, oder es liegen noch nicht genug Daten/Beobachtungszeit vor.</p>
     <button class="btn small" id="btn-apply-all-recommendations" style="display:none;">Alle übernehmen</button>
     <div id="recommendations-list"></div>
+    <p class="hint" id="rec-dismiss-hint" style="display:none; margin-top:14px;">"Ignorieren" blendet einen konkreten Vorschlag aus, ohne ihn zu übernehmen - taucht erst wieder auf, wenn sich die Empfehlung später auf eine andere Zahl ändert. Rückgängig geht das aktuell nur über "Zurücksetzen" in den Geräte-Details - das löscht dann aber auch alle anderen individuellen Einstellungen für dieses Gerät.</p>
+    <details class="rec-options">
+      <summary id="rec-options-summary">Berechnung anpassen…</summary>
+      <div class="field-row">
+        <label for="rec-min-days" id="lbl-rec-min-days">Mindest-Beobachtungsdauer (Tage)</label>
+        <input type="number" id="rec-min-days" min="0" step="1" value="7" />
+        <p class="hint" id="hint-rec-min-days">Geräte, die erst kürzer als das beobachtet werden, tauchen noch nicht auf, auch wenn schon genug Meldungen vorliegen.</p>
+      </div>
+      <div class="field-row">
+        <label for="cfg-recommendation-basis" id="lbl-recommendation-basis">Empfehlung basiert auf</label>
+        <select id="cfg-recommendation-basis">
+          <option value="max" id="opt-basis-max">Längste beobachtete Lücke</option>
+          <option value="avg" id="opt-basis-avg">Durchschnittliches Intervall</option>
+        </select>
+        <p class="hint" id="hint-recommendation-basis">Durchschnitt ergibt kürzere, aggressivere Vorschläge - für unregelmäßig meldende Geräte (z.B. Tür-/Fensterkontakte) brauchst du damit meist einen deutlich höheren Sicherheitsfaktor weiter unten, um nicht ständig übereifrige Vorschläge zu bekommen.</p>
+      </div>
+      <div class="field-row">
+        <label for="cfg-safety-factor" id="lbl-safety-factor">Sicherheitsfaktor für Empfehlungen</label>
+        <input type="text" inputmode="decimal" id="cfg-safety-factor" class="hy-nostyle" />
+        <p class="hint" id="hint-safety-factor">Wie viel Puffer die Empfehlung über die längste tatsächlich beobachtete Lücke hinaus einrechnet (Standard 1.5x). Kleiner stellen (z.B. 1.3) für engere Vorschläge - nicht unter 1.0x möglich, da sonst ein Schwellwert vorgeschlagen würde, der kürzer ist als eine bereits beobachtete Lücke.</p>
+      </div>
+    </details>
   </div>
 
   <!-- ============ TAB: EINSTELLUNGEN ============ -->
   <div class="tab-panel" id="tab-settings">
-    <h2 class="tab-panel-title" id="tab-title-settings">Einstellungen</h2>
     <div class="toolbar">
       <span id="save-status-settings"></span>
     </div>
@@ -694,21 +684,8 @@
       <p class="hint" id="hint-reset-stats" style="margin-top:14px;">Löscht die gesammelte Melde-Historie aller Geräte (Details &gt; Meldet sich nicht &gt; Statistik). Baut sich ab dem nächsten Update jedes Geräts von neuem auf.</p>
       <button class="btn small danger" id="btn-reset-stats">Melde-Statistik zurücksetzen</button>
     </div>
-  </div>
 
-  <!-- ============ TAB: VERLAUF ============ -->
-  <div class="tab-panel" id="tab-log">
-    <h2 class="tab-panel-title" id="tab-title-log">Verlauf</h2>
-    <div class="toolbar">
-      <span id="log-info" class="hint" style="margin:0;"></span>
-      <span class="spacer"></span>
-      <button class="btn small" id="btn-clear-log">Verlauf leeren</button>
-    </div>
-    <div id="log-list" class="device-list"></div>
-  </div>
-
-  <!-- ============ TAB: SUPPORT ============ -->
-  <div class="tab-panel" id="tab-support">
+    <!-- Support: rarely needed, so a section here instead of a tab of its own. -->
     <h2 class="tab-panel-title" id="tab-title-support">Support</h2>
     <div class="card">
       <h2 id="h2-forum">Fragen oder Probleme?</h2>
@@ -721,6 +698,16 @@
       <p class="hint" id="hint-donate">Device Watchdog ist kostenlos und wird in der Freizeit weiterentwickelt. Über eine kleine Spende freue ich mich sehr!</p>
       <button class="btn small" id="btn-donate">☕ Unterstützen (PayPal)</button>
     </div>
+  </div>
+
+  <!-- ============ TAB: VERLAUF ============ -->
+  <div class="tab-panel" id="tab-log">
+    <div class="toolbar">
+      <span id="log-info" class="hint" style="margin:0;"></span>
+      <span class="spacer"></span>
+      <button class="btn small" id="btn-clear-log">Verlauf leeren</button>
+    </div>
+    <div id="log-list" class="device-list"></div>
   </div>
 
   <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
@@ -810,29 +797,21 @@
         // Mirrors the (possibly ellipsis-truncated, see p.sub) text so the full sentence
         // is still reachable via a hover tooltip.
         document.getElementById('app-subtitle').title = Homey.__('app.subtitle');
-        // Icon-only tab buttons keep their emoji as textContent (set directly in the HTML,
-        // no translation needed) - title/aria-label carry the real label instead, for a
-        // hover tooltip and screen readers.
-        function labelTab(id, key) {
-          var el = document.getElementById(id);
-          var label = Homey.__(key);
-          el.title = label;
-          el.setAttribute('aria-label', label);
+        // Tab labels are the short tabs.* names; recommendations uses its own shorter label
+        // so four tabs fit a phone in every language, with the full name as tooltip.
+        function labelTab(name, labelKey) {
+          document.getElementById('tab-label-' + name).textContent = Homey.__(labelKey);
+          document.getElementById('tab-btn-' + name).title = Homey.__('tabs.' + name);
         }
-        labelTab('tab-btn-devices', 'tabs.devices');
-        labelTab('tab-btn-recommendations', 'tabs.recommendations');
-        labelTab('tab-btn-log', 'tabs.log');
-        labelTab('tab-btn-settings', 'tabs.settings');
-        labelTab('tab-btn-support', 'tabs.support');
-        // Same tabs.* strings as the icon buttons' title/aria-label above, just as visible
-        // text at the top of each panel's own content - see .tab-panel-title's comment.
-        document.getElementById('tab-title-devices').textContent = Homey.__('tabs.devices');
+        labelTab('devices', 'tabs.devices');
+        labelTab('log', 'tabs.log');
+        labelTab('recommendations', 'tabs.recommendationsShort');
+        labelTab('settings', 'tabs.settings');
         document.getElementById('tab-title-recommendations').textContent = Homey.__('tabs.recommendations');
-        document.getElementById('tab-title-log').textContent = Homey.__('tabs.log');
-        document.getElementById('tab-title-settings').textContent = Homey.__('tabs.settings');
         document.getElementById('tab-title-support').textContent = Homey.__('tabs.support');
         document.getElementById('rec-hint').textContent = Homey.__('recommendations.hint');
         document.getElementById('rec-dismiss-hint').textContent = Homey.__('recommendations.dismissHint');
+        document.getElementById('rec-options-summary').textContent = Homey.__('recommendations.optionsToggle');
         document.getElementById('lbl-rec-min-days').textContent = Homey.__('recommendations.minDaysLabel');
         document.getElementById('hint-rec-min-days').textContent = Homey.__('recommendations.minDaysHint');
         document.getElementById('lbl-recommendation-basis').textContent = Homey.__('recommendations.basisLabel');
@@ -1063,19 +1042,6 @@
       // ---------------------------------------------------------------
       // Tabs
       // ---------------------------------------------------------------
-      // Touch swipe already scrolls .tabs natively - a desktop mouse has no such gesture,
-      // and the scrollbar itself is hidden (see .tabs CSS), so without this a mouse-only
-      // user had no way at all to reach a tab scrolled out of view (live feedback: worked
-      // on mobile, not on desktop). Standard trick: redirect the vertical wheel delta a
-      // normal mouse/trackpad produces into horizontal scroll. Left alone (not
-      // preventDefault'd) when deltaY is 0 - that's already a horizontal gesture (shift+wheel,
-      // a trackpad's native horizontal swipe), which the browser handles correctly on its own.
-      document.querySelector('.tabs').addEventListener('wheel', function (e) {
-        if (e.deltaY === 0) return;
-        e.preventDefault();
-        this.scrollLeft += e.deltaY;
-      }, { passive: false });
-
       document.querySelectorAll('.tab-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
@@ -2963,6 +2929,7 @@
         document.getElementById('rec-loading').style.display = '';
         document.getElementById('rec-empty').style.display = 'none';
         document.getElementById('btn-apply-all-recommendations').style.display = 'none';
+        document.getElementById('rec-dismiss-hint').style.display = 'none';
         document.getElementById('recommendations-list').innerHTML = '';
         apiCall('GET', '/devices/stats').then(function (statsMap) {
           document.getElementById('rec-loading').style.display = 'none';
@@ -3023,6 +2990,7 @@
         var rows = state.recommendations || [];
         document.getElementById('rec-empty').style.display = rows.length ? 'none' : '';
         document.getElementById('btn-apply-all-recommendations').style.display = rows.length ? '' : 'none';
+        document.getElementById('rec-dismiss-hint').style.display = rows.length ? '' : 'none';
         document.getElementById('recommendations-list').innerHTML = rows.map(function (row) {
           var d = row.device;
           var interval = formatStatsInterval(row.avgIntervalMs);

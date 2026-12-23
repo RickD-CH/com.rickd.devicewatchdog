@@ -12,6 +12,7 @@
   "tabs": {
     "devices": "Apparaten",
     "recommendations": "Aanbevelingen",
+    "recommendationsShort": "Tips",
     "log": "Logboek",
     "settings": "Instellingen",
     "support": "Ondersteuning"
@@ -19,6 +20,7 @@
   "recommendations": {
     "hint": "Apparaten waarvan de huidige drempelwaarde (\"Uren tot 'offline'\") niet overeenkomt met wat daadwerkelijk is waargenomen.",
     "dismissHint": "\"Negeren\" verbergt een specifieke suggestie zonder deze toe te passen - hij komt terug zodra de aanbeveling later naar een ander getal verandert. Er is hier momenteel geen aparte manier om dit ongedaan te maken - alleen een volledige \"Reset\" in de Details van dat apparaat, wat ook alle andere individuele instellingen ervan wist.",
+    "optionsToggle": "Berekening aanpassen…",
     "minDaysLabel": "Minimale observatieperiode (dagen)",
     "minDaysHint": "Een apparaat dat korter dan dit is waargenomen, verschijnt nog niet, ook al heeft het al genoeg metingen.",
     "basisLabel": "Aanbeveling gebaseerd op",

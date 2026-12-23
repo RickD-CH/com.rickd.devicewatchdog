@@ -12,6 +12,7 @@
   "tabs": {
     "devices": "Enheter",
     "recommendations": "Anbefalinger",
+    "recommendationsShort": "Tips",
     "log": "Logg",
     "settings": "Innstillinger",
     "support": "Støtte"
@@ -19,6 +20,7 @@
   "recommendations": {
     "hint": "Enheter der gjeldende terskelverdi (\"Timer til 'offline'\") ikke stemmer med det som faktisk er observert.",
     "dismissHint": "\"Avvis\" skjuler et bestemt forslag uten å bruke det - det kommer tilbake når anbefalingen senere endres til et annet tall. Det finnes foreløpig ingen egen måte å angre dette på her - bare en full \"Tilbakestill\" i enhetens Detaljer, som også fjerner alle andre individuelle innstillinger for den.",
+    "optionsToggle": "Juster beregningen…",
     "minDaysLabel": "Minste observasjonsperiode (dager)",
     "minDaysHint": "En enhet som er observert kortere enn dette vises ikke ennå, selv om den allerede har nok målinger.",
     "basisLabel": "Anbefaling basert på",

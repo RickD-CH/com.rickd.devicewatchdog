@@ -12,6 +12,7 @@
   "tabs": {
     "devices": "Enheter",
     "recommendations": "Rekommendationer",
+    "recommendationsShort": "Tips",
     "log": "Logg",
     "settings": "Inställningar",
     "support": "Support"
@@ -19,6 +20,7 @@
   "recommendations": {
     "hint": "Enheter vars nuvarande tröskelvärde (\"Timmar tills 'offline'\") inte stämmer med det som faktiskt observerats.",
     "dismissHint": "\"Avfärda\" döljer ett specifikt förslag utan att tillämpa det - det kommer tillbaka när rekommendationen senare ändras till ett annat tal. Det finns för närvarande inget särskilt sätt att ångra detta här - bara en fullständig \"Återställ\" i enhetens Detaljer, vilket också rensar alla andra individuella inställningar för den.",
+    "optionsToggle": "Justera beräkningen…",
     "minDaysLabel": "Minsta observationsperiod (dagar)",
     "minDaysHint": "En enhet som observerats kortare tid än så visas inte ännu, även om den redan har tillräckligt många prover.",
     "basisLabel": "Rekommendation baserad på",

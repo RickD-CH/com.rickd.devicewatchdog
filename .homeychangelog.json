@@ -1,4 +1,11 @@
 {
+  "1.9.67": {
+    "en": "Easier to use: The tabs now have labels. The Devices tab is more compact, so your devices show up sooner. Recommendations are now under \"Tips\", with the suggestions first and the calculation settings below. Support moved to the end of the settings.",
+    "de": "Einfachere Bedienung: Die Reiter sind jetzt beschriftet. Der Reiter Geräte ist kompakter, deine Geräte erscheinen weiter oben. Die Empfehlungen findest du unter \"Tipps\": zuerst die Vorschläge, darunter die Einstellungen zur Berechnung. Support steht neu am Ende der Einstellungen.",
+    "sv": "Enklare att använda: Flikarna har nu text. Fliken Enheter är mer kompakt, så dina enheter visas längre upp. Rekommendationerna finns nu under \"Tips\", med förslagen först och beräkningsinställningarna under. Support finns nu längst ner i inställningarna.",
+    "nl": "Eenvoudiger in gebruik: De tabbladen hebben nu een label. Het tabblad Apparaten is compacter, zodat je apparaten hoger staan. De aanbevelingen staan nu onder \"Tips\", met eerst de suggesties en daaronder de instellingen voor de berekening. Ondersteuning staat nu onderaan de instellingen.",
+    "no": "Enklere å bruke: Fanene har nå tekst. Fanen Enheter er mer kompakt, så enhetene dine vises lenger opp. Anbefalingene ligger nå under \"Tips\", med forslagene først og innstillingene for beregningen under. Støtte ligger nå nederst i innstillingene."
+  },
   "1.9.66": {
     "en": "Bug fixes: Pauses set by a Flow are no longer undone when the settings page is open. Saving settings or pausing devices no longer delays the automatic scan. Deleted devices no longer count as low battery. Live updates also work after a failed start. Auto-tests no longer distort the recommendations. The \"Test device\" Flow card offers more devices.",
     "de": "Fehlerbehebungen: Pausen aus Flows gehen nicht mehr verloren, wenn die Einstellungsseite offen ist. Speichern oder Pausieren verzögert den automatischen Scan nicht mehr. Gelöschte Geräte zählen nicht mehr als schwache Batterie. Live-Meldungen funktionieren auch nach einem missglückten Start. Auto-Tests verfälschen die Empfehlungen nicht mehr. Die Flow-Karte \"Gerät testen\" bietet mehr Geräte an.",
